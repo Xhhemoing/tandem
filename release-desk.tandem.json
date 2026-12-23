@@ -1,0 +1,13 @@
+{
+  "id": "release-desk",
+  "title": "Release Desk",
+  "version": 1,
+  "description": "Track release checks. Share only the open items and a progress count.",
+  "permissions": [
+    "draft",
+    "material",
+    "transfer"
+  ],
+  "format": "tandem-sdk-1",
+  "code": "function init(){\n  return {next:4,items:[\n    {id:1,name:\"Verify the installer\",passed:false},\n    {id:2,name:\"Confirm rollback steps\",passed:false},\n    {id:3,name:\"Review release notes\",passed:false}\n  ]};\n}\nfunction count(s){\n  let passed=0;\n  for(const item of s.items){if(item.passed){passed=passed+1;}}\n  return passed;\n}\nfunction card(item){\n  return box(row(badge(item.passed?\"Passed\":\"Open\"),text(item.name)),\n    row(button(\"pass\",item.passed?\"Reopen\":\"Pass\",item.id),button(\"remove\",\"Remove\",item.id)));\n}\nfunction view(s){\n  let cards=[];\n  for(const item of s.items){cards=append(cards,card(item));}\n  return stack(meter(\"Release checks\",count(s),s.items.length||1),\n    row(entry(\"check\",\"New check\"),button(\"add\",\"Add check\")),cards,\n    text(\"Up to 12 checks. The report contains the count and open items only.\"));\n}\nfunction update(s,e){\n  if(e.id===\"add\"||e.id===\"receive\"){\n    let name=trim(e.id===\"receive\"?e.value:e.fields.check);\n    if(!name||s.items.length>=12){return s;}\n    return {next:s.next+1,items:append(s.items,{id:s.next,name:name,passed:false})};\n  }\n  let items=[];\n  for(const item of s.items){\n    if(item.id!==e.value){items=append(items,item);}\n    if(item.id===e.value&&e.id===\"pass\"){items=append(items,{id:item.id,name:item.name,passed:!item.passed});}\n  }\n  return {next:s.next,items:items};\n}\nfunction report(s){\n  let summary=\"Release checks: \"+count(s)+\"/\"+s.items.length+\" passed.\";\n  for(const item of s.items){if(!item.passed){summary=summary+\"\\n- \"+item.name;}}\n  return summary;\n}"
+}
