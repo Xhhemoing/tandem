@@ -1,0 +1,58 @@
+.learning{width:min(95%,735px);font-size:14px}
+.learning .learn-view{min-width:0}
+.learning .learn-view>.bar{gap:8px;flex-wrap:wrap}
+.learning .learn-feedback:not(:empty){margin:0 0 12px}
+.learning .learn-tabs{padding:7px 0;gap:3px;border-bottom:1px solid var(--line)}
+.learning .learn-tabs button{padding:6px 10px}
+.learning .learn-tabs [aria-pressed=true]{background:var(--wash);color:var(--green);font-weight:600}
+.learning .learn-item{display:block;text-align:left;border-radius:0;border-bottom:1px solid var(--line);width:100%;padding:15px 4px;line-height:1.6}
+.learn-item strong{display:block;font-size:15px;font-weight:600;margin:2px 0}
+.learning .learn-match{color:var(--green)}
+.learning .learn-empty{padding:25px 5px;text-align:center}
+.learning .learn-source{border-block:1px solid var(--line);padding:10px 0}
+.learn-source summary{font-size:14px;color:var(--second);display:flex;align-items:center;gap:6px}
+.learn-source summary:before{content:'＋';color:var(--green)}
+.learn-source[open] summary:before{content:'−'}
+.learn-source>p,.learn-source>div{margin-block:8px}
+.learn-source .learn-before,.learn-source .learn-after{white-space:pre-wrap;border-left:2px solid var(--line);padding:8px 12px;font-size:14px;background:var(--paper)}
+.learn-source .learn-after{border-color:var(--green);background:var(--wash)}
+.learning .learn-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.learning .learn-fields .field textarea{min-height:88px}
+.learning .learn-controls,.learn-result{display:grid;gap:8px}
+.learning .learn-assertion{display:grid;grid-template-columns:114px minmax(0,1fr) auto;gap:8px;align-items:center}
+.learning .learn-assertion button{padding:5px}
+.learning .learn-actionbar{border-top:1px solid var(--line);padding-top:12px}
+.learning .learn-history{padding-block:12px;border-bottom:1px solid var(--line)}
+.learning .learn-history>p{margin-top:4px}
+.learning .learn-link{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+.learning .learn-text{display:grid;grid-template-columns:5.3em minmax(0,1fr);gap:10px;margin:0}
+.learning .learn-text dt{color:var(--muted)}
+.learning .learn-text dd{margin:0;white-space:pre-wrap}
+.learning .learn-ok{color:var(--green)}
+.learning .learn-audit{display:flex;gap:10px;align-items:baseline}
+.learning .learn-audit strong{white-space:nowrap;flex:none}
+.learning .learn-proof{display:grid;gap:8px;background:var(--paper);padding:14px 16px;border-radius:10px;font-variant-numeric:tabular-nums}
+.learn-proof>.bar{justify-content:space-between}
+.learning .learn-proof p{margin:0}
+.learning .learn-proof,.learning .learn-view>*,.learning .learn-cases>*{min-width:0;overflow-wrap:anywhere}
+.learning .learn-sample,.learning .learn-measure{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) minmax(0,1fr) auto;align-items:end;gap:10px;padding:12px 0;border-block-end:1px solid var(--line)}
+.learning .learn-sample>*{min-width:0}
+.learning .learn-measure{grid-template-columns:minmax(0,2fr) minmax(0,1fr);align-items:center}
+.learning .learn-cases .hint{margin:4px 0 0}
+.learning .learn-cases input{min-height:44px}
+.learning .learn-cases button{min-height:44px}
+.learning .learn-batches{font-variant-numeric:tabular-nums}
+.learning input,.learning select,.learning textarea{font-size:16px}
+@media(max-width:580px){
+ .learning{padding-inline:16px}
+ .learning .learn-fields{grid-template-columns:minmax(0,1fr)}
+ .learning .learn-assertion{grid-template-columns:minmax(0,1fr) auto;border-bottom:1px solid var(--line);padding:10px 0}
+ .learning .learn-assertion input{grid-row:2;grid-column:1 / -1}
+ .learning .learn-tabs button{padding-inline:7px}
+ .learning button,.learning summary{min-height:44px}
+ .learning .learn-text{grid-template-columns:4.1em minmax(0,1fr)}
+ .learning .learn-sample{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}
+ .learning .learn-sample label:first-child{grid-column:1 / -1}
+ .learning .learn-measure{grid-template-columns:minmax(0,1fr)}
+ .learning .learn-cases button{padding-inline:7px}
+}

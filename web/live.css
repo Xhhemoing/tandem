@@ -1,0 +1,43 @@
+dialog.tLive{width:min(94%,1040px);padding-bottom:22px}
+dialog.tLive.tlAccess{width:min(94%,672px)}
+.tLive .modalhead b{flex-shrink:0}
+.tLive .modalhead small{max-width:58%;font-weight:400}
+.tLive .tlAlert:not(:empty){position:sticky;top:64px;padding:8px 0;background:var(--base);z-index:1}
+.tlContent{gap:12px}
+.tlStatus{color:var(--green);font-size:14px;font-weight:600}
+.tlPeople{font-size:13px;color:var(--muted)}
+.tlColumns{display:grid;grid-template-columns:minmax(0,1fr) minmax(228px,29%);gap:20px;align-items:start}
+.tlColumns .tlEditor{min-height:clamp(230px,47dvh,620px);font-size:16px;line-height:1.7;padding:15px 17px;resize:vertical;white-space:pre-wrap}
+.tlDiscuss{gap:8px;max-height:67dvh}
+.tlComments{overflow:auto;max-height:37dvh;min-height:0}
+.tlComment{border-top:1px solid var(--line);padding:6px 0 10px;font-size:14px}
+.tlComment p{white-space:pre-wrap}
+.tlComment .link{font-size:13px}
+.tlComment.tlDone p{text-decoration:line-through;color:var(--muted)}
+.tlCompose textarea{margin-bottom:8px;min-height:66px}
+.tlConflict:not(:empty),.tlNewer:not(:empty){border-inline-start:3px solid var(--amber);padding-left:12px}
+.tlConflict:empty,.tlNewer:empty{display:none}
+.tlWrite:has(.tlConflict:not(:empty)) .tlEditor{min-height:22dvh}
+.tlTheirs{margin:10px 0;min-height:160px;background:var(--paper)}
+.tlPair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tlPair select{width:100%}
+.tlRow{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,60px);gap:4px;border-bottom:1px solid var(--line);align-items:center;text-align:center;font-size:14px}
+.tlRow>:first-child{text-align:start}
+.tlRow small{display:block}
+.tlRow .tlTick{min-height:54px;display:grid;place-items:center}
+.tlTick input[type=checkbox]{margin:0}
+.tlHead{background:var(--paper);font-size:13px;color:var(--muted);padding:6px 0}
+.tlHead>:first-child{padding-inline-start:6px}
+@media(max-width:780px){
+ dialog.tLive{padding:0 15px 20px;width:96%;max-height:95dvh}
+ .tLive .modalhead small{max-width:44%}
+ .tlPair,.tlColumns{grid-template-columns:minmax(0,1fr)}
+ .tLive :is(button,select){min-height:44px}
+ .tLive select{font-size:16px}
+ .tlColumns .tlEditor{min-height:35dvh;padding:11px}
+ .tlRow{grid-template-columns:minmax(0,1fr) repeat(3,45px)}
+ .tlRow>:first-child{padding-block:6px}
+ .tlContent,.tlWrite{gap:9px}
+ .tlDiscuss{max-height:none}
+ .tlComments{max-height:38dvh}
+}

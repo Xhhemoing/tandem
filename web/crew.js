@@ -1,0 +1,145 @@
+const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const btn=(key,name,style='line',val='')=>'<button type="button" class="'+style+'" data-crew="'+key+'" data-k="'+esc(val)+'">'+esc(name)+'</button>'
+const note=text=>'<p class="hint">'+esc(text)+'</p>'
+const choice=(name,label,rows,pick)=>'<label class="field">'+label+'<select aria-label="'+label+'" name="'+name+'">'+
+ rows.map(([id,text])=>'<option value="'+esc(id)+'" '+(String(id)===String(pick)?'selected':'')+'>'+esc(text)+'</option>').join('')+'</select></label>'
+const check=(key,name,on=false)=>'<label class="crewCheck"><input type="checkbox" name="'+key+'" '+(on?'checked':'')+'>'+esc(name)+'</label>'
+const options={general:'综合',research:'调研',writing:'写作',audit:'复核',code:'代码'}
+const first=()=>({planner:'external',reviewer:'external',width:2,limit:3,revise:false,verified:false,
+ pool:[{name:'资料员',engine:'external',skills:['general','research']},
+ {name:'写作者',engine:'external',skills:['writing','code']},
+ {name:'核验员',engine:'external',skills:['audit','research']}]})
+const list=(n,unit)=>Array.from({length:n},(_,i)=>[i+1,(i+1)+' '+unit])
+const member=(j,key)=>key==='planner'?'协调者':key==='reviewer'?'复核者':j.crew.pool.find(p=>p.key===key)?.name||'执行者'
+export function crewLine(j,s){
+ if(!j.crew)return ''
+ const row=member(j,s.member)
+ return (s.number?'第 '+s.number+' 项 · ':'')+row+
+   (s.from?'（从'+member(j,s.from)+'改派）':'')+(s.needs?.length?' · 读取第 '+s.needs.join('、')+' 项':'')
+}
+export function canSwitch(j,s){
+ return j.crew&&!j.duty&&s.skill&&['error','waiting'].includes(s.status)&&j.crew.pool.some(p=>p.key!==s.member&&p.skills.includes(s.skill))
+}
+export function openCrew({call,engines,input,labels,launch,job,action,step,reload,keep}){
+ const el=document.createElement('dialog')
+ el.className='crew'
+ const title={grants:'组员凭据',resume:'恢复组队',switch:'改派工作'}[action]||'自主组队'
+ el.setAttribute('aria-label',title)
+ el.innerHTML='<div class="modalhead"><b>'+title+'</b>'+btn('close','关闭','quiet')+'</div><div role="alert" class="red"></div><div class="crewBody stack"></div>'
+ document.body.append(el)
+ const find=s=>el.querySelector(s),get=k=>find('[name="'+k+'"]'),val=k=>get(k)?.value,flag=k=>get(k)?.checked
+ const content=find('.crewBody'),alert=find('[role=alert]')
+ const workers=engines.map(e=>[e.id,e.label])
+ const select=(key,label,pick)=>choice(key,label,workers,pick)
+ const approve=()=>check('approved','我已确认执行范围和次数')
+ const pair=(a,b)=>'<div class="crewPair">'+a+b+'</div>'
+ let busy=false,tab=action||'settings',draft={...input},cfg=structuredClone(input?.crew||first())
+ const initial=()=>{if(el.open)el.scrollTop=0}
+ function setup(){
+   tab='settings'
+   content.innerHTML='<label class="field">本次目标<textarea aria-label="本次目标" rows="3" maxlength="5000" name="goal" placeholder="例如，核实访谈记录，比较两种方案，再写一份建议。">'+esc(draft.goal)+'</textarea></label>'+
+    (labels.length?'<div>'+check('include','带入原对话选中的内容',!!draft.include)+note(labels.join(' · '))+'</div>':'')+
+    '<div class="crewFlow"><b>拆分目标</b><span>→</span><b>按能力分派</b><span>→</span><b>复核交付</b></div>'+
+    pair(select('planner','协调者',cfg.planner),select('reviewer','复核者',cfg.reviewer))+
+    '<div><div class="bar"><strong>执行成员</strong><span class="push"></span>'+(cfg.pool.length<6?btn('add','添加组员','link'):'')+'</div>'+
+    note('只会派给具备对应能力的成员。可给每位外部组员签发单独的凭据。')+
+    cfg.pool.map((m,i)=>'<div class="crewPerson"><div class="crewGrid"><input aria-label="成员 '+(i+1)+' 名称" name="name'+i+'" maxlength="32" value="'+esc(m.name)+'">'+
+     '<select aria-label="成员 '+(i+1)+' 执行者" name="worker'+i+'">'+workers.map(([id,label])=>'<option value="'+esc(id)+'" '+(id===m.engine?'selected':'')+'>'+esc(label)+'</option>').join('')+'</select>'+
+     (cfg.pool.length>1?btn('remove','移除','quiet red',i):'')+'</div><div class="crewSkills">'+Object.entries(options).map(([key,label])=>check(i+key,label,m.skills.includes(key))).join('')+'</div></div>').join('')+'</div>'+
+    pair(choice('limit','最多拆分',list(5,'项'),cfg.limit),choice('width','同时执行',list(3,'项'),cfg.width))+
+    '<div>'+check('revise','允许复核者退回一次',cfg.revise)+check('verified','最多带入两条已复现的本机方法',cfg.verified)+'</div>'+
+    '<div class="crewInfo"><b id="crewLimit"></b>'+note('每一步都能读取目标和你勾选的背景。下游步骤只读指定的前序产物，复核方读取所有分工。模型可能计费。外部接单也可手动填入结果。')+approve()+'</div>'+
+    '<div class="bar">'+btn('preview','核对输入')+'<span class="push"></span>'+btn('start','启动组队','main')+'</div>'
+   reset();initial()
+ }
+ function reset(){
+   const n=Number(val('limit'))+2+(flag('revise')?2:0)
+   find('#crewLimit').textContent='本轮自动执行最多 '+n+' 步，含协调和复核'
+   find('[data-crew=start]').disabled=!flag('approved')
+ }
+ function read(){
+   draft.goal=val('goal')
+   draft.include=!!flag('include')
+   cfg={planner:val('planner'),reviewer:val('reviewer'),width:Number(val('width')),limit:Number(val('limit')),
+    revise:flag('revise'),verified:flag('verified'),
+    pool:cfg.pool.map((_,i)=>({name:val('name'+i),engine:val('worker'+i),skills:Object.keys(options).filter(k=>flag(i+k))}))}
+ }
+ function request(){
+   return {...(draft.include?draft:{}),goal:draft.goal,mode:'crew',crew:cfg,approved:flag('approved'),
+     web:false,memory:draft.include&&draft.memory===true,history:false}
+ }
+ async function credentials(token){
+   const c=job.crew
+   const roster=[['planner','协调者',c.planner],...c.pool.map(m=>[m.key,m.name,m.engine]),['reviewer','复核者',c.reviewer]].filter(m=>m[2]==='external')
+   const list=(await call('agent/list')).grants.filter(g=>g.job===job.id)
+   content.innerHTML=note('只允许接收本次组队里指定成员的工作。凭据限同机可信客户端，过期、撤销或服务重启后失效。')+
+    (token?'<div class="crewInfo"><label class="field">本次接单凭据<input type="password" aria-label="本次接单凭据" name="token" spellcheck="false" autocomplete="off" readonly value="'+esc(token)+'"></label>'+
+     '<div class="bar">'+btn('copy','复制凭据')+note('只在此时可见，勿发到聊天。')+'</div>'+note('本机地址 '+location.origin+'，通过 TANDEM_WORKER_ADDRESS 和 TANDEM_WORKER_TOKEN 接入。详见接单说明。')+'</div>':'')+
+    (roster.length&&!['done','stopped'].includes(job.state)?pair(choice('who','外部组员',roster,roster[0][0]),choice('minutes','有效时间',[[15,'15 分钟'],[60,'1 小时'],[240,'4 小时']],15))+btn('grant','生成凭据','main'):'')+
+    list.map(g=>'<div class="bar"><span>'+esc(member(job,g.member))+' · '+new Date(g.expires).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})+' 到期</span><span class="push"></span>'+btn('revoke','撤销','line red',g.id)+'</div>').join('')
+   initial()
+ }
+ const current=job?.stages.find(s=>s.id===step)
+ function control(){
+   const switching=action==='switch'
+   const pending=job.stages.filter(s=>s.attempt>0&&['error','stopped'].includes(s.status)).length
+   content.innerHTML=(switching?'<b>'+esc(current.name)+'</b>'+choice('to','接手成员',job.crew.pool.filter(p=>p.key!==current.member&&p.skills.includes(current.skill)).map(p=>[p.key,p.name+' · '+p.engine])):'')+
+    note(switching?'此前的回执将无法提交，已送达的内容不能收回。':'将保留已完成的结果，继续原授权范围内尚未完成的工作。')+
+    note('本次另计 '+(switching?1:pending)+' 个执行步骤，可能产生费用。剩余补充额度 '+(job.crew.width+1-job.crew.extra)+' 步。')+approve()+btn('apply',switching?'确认改派':'确认恢复','main')
+   find('[data-crew=apply]').disabled=true
+ }
+ function error(e){alert.textContent=e.message||'操作失败';initial()}
+ el.onchange=e=>{
+   if(tab==='settings'){
+     if(e.target.name!=='approved')get('approved').checked=false
+     reset()
+   }else if(tab==='switch'||tab==='resume'){
+     if(e.target.name!=='approved')get('approved').checked=false
+     find('[data-crew=apply]').disabled=!flag('approved')
+   }
+ }
+ el.oninput=e=>{
+   if(tab==='settings'&&['text','textarea'].includes(e.target.type)){get('approved').checked=false;reset()}
+ }
+ el.onclick=async e=>{
+   const button=e.target.closest('button[data-crew]')
+   if(!button||busy)return
+   const {crew:a,k}=button.dataset
+   if(a==='close'){el.close();return}
+   busy=true;alert.textContent='';content.inert=true
+   try{
+     if(tab==='settings')read()
+     if(a==='add'||a==='remove'){
+       if(a==='add')cfg.pool.push({name:'组员 '+(cfg.pool.length+1),engine:'external',skills:['general']})
+       else cfg.pool.splice(Number(k),1)
+       setup()
+     }else if(a==='preview'){
+       const r=await call('preview',request())
+       tab='preview'
+       content.innerHTML=note('所有组员可读的目标和背景如下。每一步另有分工说明和依赖产物。')+'<pre>'+esc(r.text)+'</pre>'+btn('settings','返回设置')
+       initial()
+     }else if(a==='settings')setup()
+     else if(a==='start'){await launch(request());tab='started';el.close()}
+     else if(a==='grant'){
+       const who=val('who')
+       const r=await call('agent/issue',{role:'crew',job:job.id,member:who,name:member(job,who),minutes:Number(val('minutes'))})
+       await credentials(r.token)
+     }else if(a==='copy'){await navigator.clipboard.writeText(val('token'));button.textContent='已复制'}
+     else if(a==='revoke'){await call('agent/revoke',{id:k});await credentials()}
+     else if(a==='apply'){
+       await call(action==='switch'?'crew/reassign':'crew/resume',{job:job.id,step,attempt:current?.attempt,member:val('to'),approved:flag('approved')})
+       el.close();await reload()
+     }
+   }catch(e){error(e)}finally{busy=false;content.inert=false}
+ }
+ el.oncancel=e=>{if(busy)e.preventDefault()}
+ el.onclose=()=>{
+   if(tab==='settings')read()
+   if(tab==='settings'||tab==='preview')keep?.({...draft,crew:cfg})
+   el.remove()
+ }
+ el.showModal()
+ if(action==='grants')credentials().catch(error)
+ else if(action)control()
+ else setup()
+}

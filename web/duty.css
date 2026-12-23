@@ -1,0 +1,32 @@
+#rail{overflow-y:auto}
+#rail .railSessions{min-height:118px}
+#board header .onDuty{background:var(--wash);color:var(--green)}
+.duty .field select{max-width:100%}
+.duty{width:min(620px,96vw)}
+.duty .modalhead{justify-content:space-between}
+.dutyNav{margin:5px 0 17px;border-bottom:1px solid var(--line);padding-bottom:10px}
+.dutyPair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.dutyPair select{display:block;width:100%;min-height:42px}
+.dutyPolicy{padding:14px;background:var(--paper);border-radius:9px;line-height:1.6}
+.dutyPolicy p{margin:6px 0}
+.dutyGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:5px;margin-top:8px}
+.dutyCheck,.taskOptions label,.selectAudience label{display:flex;gap:8px;align-items:center;min-height:33px;font-size:14px}
+.dutyContent .field{font-size:14px}
+.duty :is(summary,h3){font-weight:600;font-size:15px}
+.duty [role=alert]:not(:empty){margin:0 0 15px}
+.dutyHistory{margin-top:12px}
+.teamAccess{margin-block:5px 11px}
+.taskOptions{gap:7px 17px}
+#suitable:empty{display:none}
+.selectAudience{padding:12px 16px;border-radius:10px;background:var(--paper)}
+.teamPaper label.field{width:100%}
+#recall .link{max-width:100%;font-size:13px}
+@media(max-width:580px){
+ .dutyPair{grid-template-columns:1fr}
+ .duty .field select,.duty input{font-size:16px}
+ .dutyCheck,.taskOptions label,.selectAudience label{min-height:44px}
+ .duty{padding-inline:15px}
+ .dutyNav{gap:4px;flex-wrap:wrap}
+ #board header .icon{width:36px}
+ #board header .quiet.mobileOnly{padding-inline:2px}
+}

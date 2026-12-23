@@ -1,0 +1,34 @@
+dialog.extensions{width:min(94%,710px);min-width:0}
+.extensions .modalhead b{overflow-wrap:anywhere}
+.extensions .modalhead button,.extensions .ex-item button{flex-shrink:0}
+.extensions :is(.ex-error,.ex-status):not(:empty){margin:0 0 14px}
+.extensions .ex-list:not(:empty){padding-block:12px;border-block:1px solid var(--line)}
+.extensions .ex-list>.hint{padding-block:15px}
+.extensions .ex-item{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 2px}
+.extensions .ex-item+.ex-item{border-top:1px solid var(--line)}
+.extensions .ex-meta{font-variant-numeric:tabular-nums}
+.extensions .ex-item p,.extensions .ex-review p{margin-top:4px}
+.extensions .ex-fields,.extensions .ex-summary{display:grid;gap:14px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.extensions .ex-summary:not(:empty){grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));margin-bottom:16px;padding:14px 17px;background:var(--wash);border-radius:12px}
+.extensions .ex-summary strong{display:block;line-height:1.45;font-size:21px;font-weight:600;color:var(--green);font-variant-numeric:tabular-nums}
+.extensions .ex-summary small{color:var(--second)}
+.extensions .field select{display:block;width:100%;font-size:16px;min-height:45px}
+.extensions .ex-fields .choices{align-items:center}
+.extensions .choices input{margin-top:0}
+.extensions .ex-message,.extensions .ex-hints .red{margin-top:10px;font-size:14px}
+.extensions .ex-message{border-left:3px solid var(--green);padding-left:12px;color:var(--second)}
+.extensions .ex-perms{display:flex;gap:0 20px;flex-wrap:wrap;align-items:center}
+.extensions .ex-more summary{font-size:14px;color:var(--green);font-weight:550}
+.extensions .ex-more pre{margin-top:8px;max-height:250px}
+.extensions .ex-preview{max-height:380px}
+.extensions .ex-fields label{min-width:0}
+@media(max-width:920px){
+ .extensions :is(button,summary,.choices){min-height:44px}
+ .extensions summary{line-height:44px}
+ .extensions .ex-perms{column-gap:12px}
+}
+@media(max-width:480px){
+ .extensions .ex-fields{grid-template-columns:minmax(0,1fr);gap:9px}
+ .extensions .ex-summary:not(:empty){gap:10px;padding:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .extensions .ex-summary strong{font-size:19px}
+}

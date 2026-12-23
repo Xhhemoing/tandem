@@ -1,0 +1,39 @@
+dialog.sharedApp{width:min(94vw,940px);padding-bottom:22px}
+.sharedApp .modalhead b{flex-shrink:0}
+.sharedApp .saAlert:not(:empty){background:var(--base);border-left:3px solid var(--amber);padding:8px 12px;color:var(--danger)}
+.sharedApp h3{font-size:17px}
+.sharedApp p{font-size:14px}
+.sharedApp .saBody{gap:14px}
+.saBody input,.saBody select{min-width:0}
+.saBody select{max-width:100%}
+.saBody .saState{font-size:13px;color:var(--muted)}
+.saBody .saStatus{font-weight:600;color:var(--green);font-size:13px}
+.saBody .saCells{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:12px;align-items:start}
+.saBody .saCells label{min-width:0}
+.saBody .saTotals{display:flex;gap:12px 30px;flex-wrap:wrap;padding:13px 17px;background:var(--wash);border-radius:10px}
+.saTotals b{display:block;font-size:20px;color:var(--green);font-variant-numeric:tabular-nums}
+.saTotals small{display:block;color:var(--second)}
+.saBody .saFilter{display:grid;grid-template-columns:minmax(110px,1fr) minmax(125px,auto) auto;gap:8px}
+.saBody .saFilter input{font-size:16px}
+.saBody .saItem{border-top:1px solid var(--line);padding:15px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 14px;align-items:start}
+.saBody .saItem h3{font-size:16px}
+.saBody .saItem .bar{max-width:320px;flex-wrap:wrap;gap:5px}
+.saBody .saItem .bar button{padding-inline:10px}
+.saBody .saFields{display:flex;flex-wrap:wrap;gap:6px 20px;color:var(--second);font-size:14px;margin:5px 0}
+.saBody .saNote{color:var(--amber);font-size:14px}
+.saBody .saHead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.saBody .saHint{padding-inline:12px;border-left:2px solid var(--green)}
+.sharedApp textarea{width:100%;resize:vertical}
+.saBody .saCheck{min-height:42px;display:flex;align-items:center;gap:8px;font-size:14px}
+.saBody .saConflict:empty,.saBody .saFormula:empty{display:none}
+.saBody .saConflict{border-left:3px solid var(--amber);padding:8px 12px;font-size:14px}
+@media(max-width:740px){
+ dialog.sharedApp{width:96vw;padding:0 15px 20px;max-height:95dvh}
+ .sharedApp :is(select,button){min-height:44px}
+ .sharedApp select{font-size:16px}
+ .sharedApp .saBody{gap:11px}
+ .saBody .saItem,.saBody .saFilter{grid-template-columns:minmax(0,1fr)}
+ .saBody .saItem .bar{max-width:none}
+ .saBody .saTotals{padding-inline:12px;gap:12px 20px}
+ .saTotals b{font-size:18px}
+}

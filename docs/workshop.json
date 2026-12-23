@@ -1,0 +1,119 @@
+{
+  "format": "tandem-1",
+  "name": "纸船工作室 · 虚构排期练习",
+  "entries": [
+    {
+      "id": "fictional-brief",
+      "kind": "doc",
+      "title": "纸船工作室 · 访谈练习",
+      "origin": "虚构案例",
+      "text": "纸船工作室希望改进访谈笔记的交接。请比较两种方法，一种把原话与判断记在同一张卡片上，另一种请同伴单独复查。练习只使用虚构片段，不涉及真实受访者，没有测评结果。",
+      "at": "2026-01-06T09:00:00.000Z"
+    }
+  ],
+  "jobs": [
+    {
+      "id": "fictional-plan",
+      "goal": "为两种访谈记录方式制作能调整人数的排期工作表。",
+      "mode": "solo",
+      "method": "直接交付",
+      "created": "2026-01-06T09:10:00.000Z",
+      "finished": "2026-01-06T09:11:00.000Z",
+      "state": "done",
+      "inputs": [
+        "上一轮 · 比较两种访谈记录方式，设计一次能核对原句的交接练习。"
+      ],
+      "previous": "fictional-review",
+      "history": true,
+      "stages": [
+        {
+          "id": "sheet",
+          "name": "执行",
+          "actor": "排期（示例）",
+          "engine": "external",
+          "status": "done",
+          "attempt": 1,
+          "text": "# 两轮练习需要预留多久？\n\n虚构排期示例，没有实际招募或测试。默认 6 人，每人体验 2 项，每项 15 分钟，合计 180 人分钟。改成 8 人后为 240 人分钟。\n\n工作表计算所有人的累计投入。多人并行时，场地占用时间需另算。请单独预留讲解和整理时间。\n\n```tandem\n{\"title\":\"访谈练习排期\",\"fields\":[{\"id\":\"people\",\"label\":\"参与人数\",\"type\":\"number\",\"min\":2,\"max\":24,\"step\":2,\"default\":6,\"hint\":\"人数均分为两组，尝试顺序互换。\"},{\"id\":\"routes\",\"label\":\"每人体验项目数\",\"type\":\"number\",\"min\":1,\"max\":2,\"default\":2,\"hint\":\"比较两种方法时请保留两项。\"},{\"id\":\"minutes\",\"label\":\"每项分钟数\",\"type\":\"number\",\"min\":5,\"max\":45,\"step\":5,\"default\":15},{\"id\":\"metric\",\"label\":\"主指标\",\"type\":\"select\",\"options\":[\"原句找回率\",\"交接耗时\",\"并肩获胜人数\"],\"hint\":\"选择人数时，先约定判定方式与平局规则。\"},{\"id\":\"note\",\"label\":\"排期备注\",\"type\":\"text\",\"maxLength\":350}],\"summary\":{\"op\":\"product\",\"label\":\"体验总预留时间\",\"fields\":[\"people\",\"routes\",\"minutes\"],\"unit\":\"分钟\"}}\n```\n\n- [ ] 核对参与人数和两轮材料安排"
+        }
+      ],
+      "checks": [
+        {
+          "label": "核对参与人数和两轮材料安排",
+          "done": false
+        }
+      ],
+      "review": "",
+      "accepted": false,
+      "skill": "",
+      "docs": [],
+      "memory": false,
+      "web": false
+    },
+    {
+      "id": "fictional-review",
+      "goal": "比较两种访谈记录方式，设计一次能核对原句的交接练习。",
+      "mode": "team",
+      "method": "双路复核",
+      "created": "2026-01-06T09:05:00.000Z",
+      "finished": "2026-01-06T09:08:00.000Z",
+      "state": "done",
+      "inputs": [
+        "材料 · 纸船工作室 · 访谈练习"
+      ],
+      "previous": "",
+      "stages": [
+        {
+          "id": "plan-card",
+          "name": "独立方案 A",
+          "actor": "卡片设计（示例）",
+          "engine": "external",
+          "status": "done",
+          "attempt": 1,
+          "text": "# 让下一位同伴少贴一次原话\n\n虚构方案 A · 共用卡片\n\n把原话、解释和待核实的问题放在一张卡片里。记录员选中原话后补充判断，同伴直接在旁边批注。\n\n练习片段写着“我晚上很少看通知”。可以记为“夜间很少阅读通知”，但“希望关闭全部通知”缺乏依据。\n\n观察交接人能否找到原句，并记录需要追问几次。"
+        },
+        {
+          "id": "plan-reader",
+          "name": "独立方案 B",
+          "actor": "独立复查（示例）",
+          "engine": "external",
+          "status": "done",
+          "attempt": 1,
+          "text": "# 给每条判断安排一次单路反驳\n\n虚构方案 B · 独立复查\n\n记录员写出判断。另一位同伴只看原话，先独立记录一种其他解释，再核对两份笔记。\n\n例如“我会先截个图”可能是想离线阅读，也可能是怕再也找不到入口。请保留两种解释，写下可以分辨它们的追问。\n\n单独计时复查环节，并保留仍无法确认的分歧。"
+        },
+        {
+          "id": "compare",
+          "name": "核对并交付",
+          "actor": "复核（示例）",
+          "engine": "external",
+          "status": "done",
+          "attempt": 1,
+          "text": "# 交接时能否找回判断的依据？\n\n完全虚构的评审练习。以下是拟议方案，尚未实施。\n\n让每位练习者分别尝试共用卡片和独立复查。准备难度接近的两份虚构材料，一半人先用卡片，另一半先独立复查，第二轮交换方法。\n\n主指标用能找回原句的判断占比，再单列脱离原文的推断和交接耗时。只要示例中保留了模棱两可的话，就允许把结论标成待确认。\n\n## 试排前请核对\n\n- [ ] 两份练习材料都留有可追溯的原句\n\n- [ ] 两组练习顺序相反\n\n- [ ] 未确认的判断单独统计"
+        }
+      ],
+      "checks": [
+        {
+          "label": "两份练习材料都留有可追溯的原句",
+          "done": false
+        },
+        {
+          "label": "两组练习顺序相反",
+          "done": false
+        },
+        {
+          "label": "未确认的判断单独统计",
+          "done": false
+        }
+      ],
+      "review": "",
+      "accepted": false,
+      "skill": "",
+      "docs": [
+        "fictional-brief"
+      ],
+      "memory": false,
+      "history": true,
+      "web": false
+    }
+  ],
+  "documents": []
+}
