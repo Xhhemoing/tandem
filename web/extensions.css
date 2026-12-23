@@ -37,6 +37,26 @@ dialog.extensions{width:min(94%,710px);min-width:0}
 .extensions .ex-status{overflow-wrap:anywhere}
 .extensions .ex-incoming:not([hidden]){display:grid;gap:9px;padding:12px;background:var(--wash);border-radius:10px;overflow-wrap:anywhere}
 .extensions .ex-fields>.field:only-child{grid-column:1/-1}
+.sdk-view{min-width:0;font-size:14px;overflow-wrap:anywhere;border-block:1px solid var(--line);padding-block:16px}
+.sdk-view :is(.sdk-stack,.sdk-row,.sdk-box){display:flex;flex-wrap:wrap;align-items:center;gap:9px;min-width:0}
+.sdk-view :is(.sdk-stack,.sdk-box){flex-direction:column;align-items:stretch}
+.sdk-view .sdk-box{padding:10px 0;border-bottom:1px solid var(--line)}
+.sdk-view .sdk-box:has(>.sdk-row:first-child){flex-direction:row;align-items:center;justify-content:space-between}
+.sdk-view .sdk-box>.sdk-row:first-child{flex:1 1 240px}
+.sdk-view .sdk-row>.field{min-width:0;flex:1 1 190px}
+.sdk-view .sdk-row:has(>.field){align-items:flex-end}
+.sdk-view .sdk-row:has(>.field)>button{min-height:44px;background:var(--wash);color:var(--green)}
+.sdk-view :is(button,.sdk-row>*,.sdk-heading){max-width:100%;overflow-wrap:anywhere}
+.sdk-view .sdk-row>.sdk-text{flex:1;min-width:100px}
+.sdk-view .sdk-text{white-space:pre-wrap;line-height:1.6}
+.sdk-view .sdk-stack>.sdk-text:last-child{color:var(--second);font-size:13px}
+.sdk-view .sdk-badge{background:var(--wash);color:var(--green);font-weight:600;border-radius:5px;padding:3px 7px;font-size:12px}
+.sdk-view .sdk-metric{display:flex;align-items:center;gap:9px}
+.sdk-view .sdk-metric strong{font-size:21px;color:var(--green);font-variant-numeric:tabular-nums}
+.sdk-view .ex-gauges>div{margin-bottom:0}
+.sdk-view .sdk-row button{line-height:1.4}
+.extensions .ex-item h3{overflow-wrap:anywhere}
+@media(max-width:480px){.sdk-view .sdk-box:has(>.sdk-row:first-child){align-items:flex-start;gap:8px}}
 @media(max-width:920px){
  .extensions :is(button,summary,.choices){min-height:44px}
  .extensions summary{line-height:44px}

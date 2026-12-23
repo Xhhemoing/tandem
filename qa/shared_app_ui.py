@@ -117,5 +117,57 @@ with TemporaryDirectory(prefix='multi-app-') as temp,ExitStack() as stack:
     field(a,'描述需要的应用').fill('按样品记录采购细目')
     click(a,'生成对话草稿')
     expect(a.locator('#goal')).to_have_value(re.compile('.*tandem-app-1.*',re.S))
+
+    # A separate task has no approval flow or conditional fields. Both editors
+    # start at the same row revision and see changes via the normal hub poll.
+    team(a,'task',title='核对拍摄日程',body='逐场登记',audience=[member],assignee=member)
+    b.set_viewport_size({'width':1280,'height':800})
+    click(b,'关闭')
+    click(b,'刷新团队')
+    click(a,'团队工作台')
+    for p in (a,b):
+        p.locator('.teamRow').filter(has_text='核对拍摄日程').click()
+        click(p,'共享应用')
+        expect(p.locator('dialog.sharedApp .modalhead')).to_contain_text('核对拍摄日程')
+    plain={'format':'tandem-app-1','id':'schedule','title':'拍摄日程','version':1,
+           'fields':[{'id':'title','label':'场次','type':'text'},
+                     {'id':'minutes','label':'分钟数','type':'number','min':1,'max':480}]}
+    field(a,'应用声明').fill(json.dumps(plain,ensure_ascii=False))
+    click(a,'预览声明')
+    field(a,'已核对声明和共享范围').check()
+    click(a,'安装到任务')
+    click(a,'新增记录')
+    field(a,'场次').fill('开场')
+    field(a,'分钟数').fill('30')
+    click(a,'保存记录')
+    for p in (a,b):
+        expect(p.locator('.saItem h3')).to_have_text('开场',timeout=9000)
+        click(p,'编辑记录')
+    field(b,'分钟数').fill('45')
+    field(a,'场次').fill('开场采访')
+    click(a,'保存记录')
+    expect(field(b,'场次')).to_have_value('开场采访',timeout=9000)
+    expect(field(b,'分钟数')).to_have_value('45')
+    expect(b.locator('.saConflict')).to_contain_text('已同步同伴修改的其他字段')
+    expect(button(b,'保存记录')).to_be_enabled()
+    click(b,'保存记录')
+    for p in (a,b):
+        expect(p.locator('.saItem h3')).to_have_text('开场采访',timeout=9000)
+        expect(p.locator('.saFields')).to_have_text('分钟数 · 45',timeout=9000)
+        click(p,'编辑记录')
+
+    # Now both editors touch minutes. Keep the unsaved input visible and
+    # require an explicit reload before accepting the peer's value.
+    field(b,'分钟数').fill('60')
+    field(a,'分钟数').fill('50')
+    click(a,'保存记录')
+    expect(a.locator('.saFields')).to_have_text('分钟数 · 50')
+    expect(b.locator('.saConflict')).to_contain_text('已变更',timeout=9000)
+    expect(field(b,'分钟数')).to_have_value('60')
+    expect(button(b,'保存记录')).to_be_disabled()
+    click(b,'读取最新记录')
+    expect(field(b,'分钟数')).to_have_value('50')
+    expect(field(b,'场次')).to_have_value('开场采访')
+    expect(button(b,'保存记录')).to_be_enabled()
     assert not errors,errors
-    print('PASS two clients, approval rules, live totals, stale edit, mobile, proposal preview, upgrade, loss of access, Agent draft')
+    print('PASS two clients, approval rules, live totals, stale edit, mobile, proposal preview, upgrade, loss of access, Agent draft, independent field merge and same-field conflict')

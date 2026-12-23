@@ -1,0 +1,45 @@
+name: "Share a test run · 复测反馈"
+description: "Tell us how far you got using the fictional example. 只填写虚构示例的测试情况。"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This is public. Use the fictional sample only. Keep all links, codes, names, project details and logs private.
+        这里公开可见。只用示例，不要粘贴回执、链接、个人信息、凭据、日志或项目内容。
+  - type: dropdown
+    id: exercise
+    attributes:
+      label: Which exercise did you try? · 体验项目
+      options:
+        - Web sample and phone response · 手机评审体验
+        - Two editors change one row · 同行协作
+        - Resume a worker · 断点恢复
+        - Mini-app handoff · 小应用交接
+        - Peer method reuse · 同伴方法复用
+        - Reproduce the Pi Roam comparison · 复跑对照实验
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Versions · 版本
+      description: "List only app, browser, OS or runtime versions. 只写应用、浏览器、系统或运行时的版本。"
+    validations:
+      required: true
+  - type: dropdown
+    id: outcome
+    attributes:
+      label: How did it go? · 结果
+      options:
+        - Finished · 已完成
+        - Stuck · 未完成
+        - Different result · 结果不同
+    validations:
+      required: true
+  - type: textarea
+    id: observation
+    attributes:
+      label: Describe the last step you reached in your own words. · 最后完成了哪一步
+      description: "What worked, where did you get stuck, or what was unexpected? 哪些地方顺利，哪些地方和预期不同？"
+    validations:
+      required: true

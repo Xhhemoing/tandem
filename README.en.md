@@ -2,15 +2,23 @@
 
 **Run an agent team on your computer. Review the changes, decide what to keep, and check whether the same advice helps on the next task.**
 
-[Windows x64 download](https://github.com/Xhhemoing/tandem/releases/download/v0.6.0-beta.1/Tandem-Windows-x64.zip) · [Release notes and checksums](https://github.com/Xhhemoing/tandem/releases/tag/v0.6.0-beta.1) · [Website](https://xhhemoing.github.io/tandem/) · [中文](README.md)
+[Windows x64 download](https://github.com/Xhhemoing/tandem/releases/download/v0.7.0-beta.1/Tandem-Windows-x64.zip) · [Release notes and checksums](https://github.com/Xhhemoing/tandem/releases/tag/v0.7.0-beta.1) · [Website](https://xhhemoing.github.io/tandem/) · [中文](README.md)
 
-Tandem 0.6.0 is a public beta. The desktop interface is in Chinese. The walkthrough below includes the labels you will see. You can try the sample, guest review, and interactive plugins without a model account.
+Tandem 0.7.0 is a public beta. The desktop interface is in Chinese. The walkthrough below includes the labels you will see. You can try the sample, guest review, and interactive plugins without a model account.
+
+## Try the beta
+
+[Try a review in two browsers](https://xhhemoing.github.io/tandem/#phone) with a fictional schedule. The phone reader works in English and Chinese. Use the [replication form](https://github.com/Xhhemoing/tandem/issues/new?template=try.yml) to tell us which step worked or failed. Keep real links and reply codes private.
+
+The [SDK](docs/SDK.md) has two working mini-apps and a restricted programming language. [Worker checkpoints](docs/RUNTIME.md) support opt-in encrypted recovery from a process exit. Teams can approve a [peer method](docs/LEARNING.md) for a single run after checking its version and evidence. Peer reports are self-reported.
+
+We tested how [Tandem and Pi Roam handle competing edits](docs/COMPARISON.md) using each product’s actual server components. The test covers shared state, roles and persistence. It makes no model calls.
 
 ## Start locally
 
 **Windows x64** — Extract the entire portable archive and double-click `Desktop.cmd`. The archive includes Node.js and the optional local Agent Information Network (AIN) service. Use `Start.cmd` to open Tandem in your usual browser.
 
-**From [source](https://github.com/Xhhemoing/tandem/releases/download/v0.6.0-beta.1/tandem.zip)** — Install Node.js 24 or newer and run the following from the directory containing `package.json`. No npm dependencies are needed for the workbench.
+**From [source](https://github.com/Xhhemoing/tandem/releases/download/v0.7.0-beta.1/tandem.zip)** — Install Node.js 24 or newer and run the following from the directory containing `package.json`. No npm dependencies are needed for the workbench.
 
 ```sh
 npm start
@@ -38,7 +46,7 @@ As a task manager, open **邀请评审** (Invite reviewer) on the current task. 
 
 Send the link privately to one person. The first person to claim the link gets the review session. Their display name is self-reported. Guests see the selected title and text, with no membership or access to the team workspace. A comment cannot accept or publish a proposal. Use **撤回访问** to revoke access. Copies already taken remain with the recipient.
 
-The built-in local team supports testing in another browser **on the same computer**. Cross-device guest access requires a reachable [HTTPS team hub](docs/HUB.md). Keep the desktop service on loopback.
+For a **cross-device copy** without a server, choose **分享方式 → 跨设备副本**. The QR code and link contain the excerpt. Anyone with the link can read it, so share only material you can give away permanently. The reader loads from GitHub Pages and unpacks the fragment locally. Ask the guest to send back the reply code. Paste it into **导入手机回执** and click **导入反馈**. You can stop accepting replies but cannot recall copies. For live, revocable access across devices use an [HTTPS team hub](docs/HUB.md). Keep the desktop service on loopback.
 
 ## Try an interactive plugin
 
@@ -52,7 +60,7 @@ Use **让 Agent 制作** (Ask an agent to build one) to prepare a prompt for a c
 
 Open **自主组队** (Build a team). Choose a planner, workers, and a reviewer. Set the maximum number of tasks and the concurrency limit. Choose **外部接单** (External worker) for each role to try [a manual plan](docs/CREW.md). You can submit results by hand, including the final review.
 
-The [standalone worker bundle](https://github.com/Xhhemoing/tandem/releases/download/v0.6.0-beta.1/Tandem-Worker.zip) connects to a running Tandem workbench on the same computer. It requires Node.js 24 or newer and works without an IDE. Inspect the multi-role configuration before starting any workers.
+The [standalone worker bundle](https://github.com/Xhhemoing/tandem/releases/download/v0.7.0-beta.1/Tandem-Worker.zip) connects to a running Tandem workbench on the same computer. It requires Node.js 24 or newer and works without an IDE. Inspect the multi-role configuration before starting any workers.
 
 ```sh
 node --no-warnings runtime.mjs sample

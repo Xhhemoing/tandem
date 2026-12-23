@@ -34,7 +34,29 @@ export function openCrew({call,engines,input,labels,launch,job,action,step,reloa
  const approve=()=>check('approved','我已确认执行范围和次数')
  const pair=(a,b)=>'<div class="crewPair">'+a+b+'</div>'
  let busy=false,tab=action||'settings',draft={...input},cfg=structuredClone(input?.crew||first())
+ // A network selection is scoped to this open dialog and goal. Never store it in cfg or keep().
+ let offers=null,chosen=null
  const initial=()=>{if(el.open)el.scrollTop=0}
+ function network(){
+   const slot=find('[data-network]')
+   if(!slot)return
+   const list=chosen?[chosen]:offers?.items||[]
+   slot.innerHTML='<div class="bar"><strong>信息网方法</strong><span class="push"></span>'+
+     (chosen?btn('clearNet','取消选用','link'):btn('findNet','查找信息网方法','link'))+'</div>'+
+     (chosen?note('仅本次使用，查找后 10 分钟内启动。全体组员可读原文，最多另带一条本机方法。已发送的内容无法撤回。'):
+       !offers?note('从项目中已保留的同伴方法里选一条。查找时会向中心核对版本和反馈，目标仅在本机匹配。'):
+       !list.length?note('尚未找到相关方法。请在项目经验库中发现同伴方法、签收并审核。'):
+       note('本机同来源两批通过，或至少两个其他账号报告通过。账号反馈未经独立核实。'+
+         (offers.total>4?'本次只核对了最相关的 4 条。':'')))+
+     list.map((item,i)=>{
+       const {lesson:l}=item
+       const basis=item.basis==='local'?'本机两批通过':item.others+' 个其他账号报告通过'
+       return '<section class="crewInfo"><b>'+esc(l.problem)+'</b>'+
+          note([item.author,item.fingerprint,item.eligible?basis:item.reason].filter(Boolean).join(' · '))+
+          (item.eligible?note(l.method)+note('证据 · '+l.evidence)+note('适用范围 · '+l.limit)+
+           (chosen?'<strong class="crewProgress">已选用 · 仅本次</strong>':btn('useNet','选用这条方法','line',i)):'')+'</section>'
+     }).join('')
+ }
  function setup(){
    tab='settings'
    content.innerHTML='<label class="field">本次目标<textarea aria-label="本次目标" rows="3" maxlength="5000" name="goal" placeholder="例如，核实访谈记录，比较两种方案，再写一份建议。">'+esc(draft.goal)+'</textarea></label>'+
@@ -48,9 +70,10 @@ export function openCrew({call,engines,input,labels,launch,job,action,step,reloa
      (cfg.pool.length>1?btn('remove','移除','quiet red',i):'')+'</div><div class="crewSkills">'+Object.entries(options).map(([key,label])=>check(i+key,label,m.skills.includes(key))).join('')+'</div></div>').join('')+'</div>'+
     pair(choice('limit','最多拆分',list(5,'项'),cfg.limit),choice('width','同时执行',list(3,'项'),cfg.width))+
     '<div>'+check('revise','允许复核者退回一次',cfg.revise)+check('verified','最多带入两条已复现的本机方法',cfg.verified)+'</div>'+
+    '<div class="stack" data-network aria-live="polite"></div>'+
     '<div class="crewInfo"><b id="crewLimit"></b>'+note('每一步都能读取目标和你勾选的背景。下游步骤只读指定的前序产物，复核方读取所有分工。模型可能计费。外部接单也可手动填入结果。')+approve()+'</div>'+
     '<div class="bar">'+btn('preview','核对输入')+'<span class="push"></span>'+btn('start','启动组队','main')+'</div>'
-   reset();initial()
+   network();reset();initial()
  }
  function reset(){
    const n=Number(val('limit'))+2+(flag('revise')?2:0)
@@ -65,7 +88,8 @@ export function openCrew({call,engines,input,labels,launch,job,action,step,reloa
     pool:cfg.pool.map((_,i)=>({name:val('name'+i),engine:val('worker'+i),skills:Object.keys(options).filter(k=>flag(i+k))}))}
  }
  function request(){
-   return {...(draft.include?draft:{}),goal:draft.goal,mode:'crew',crew:cfg,approved:flag('approved'),
+   const crew=chosen?{...cfg,network:{...chosen.selection,confirmed:true}}:cfg
+   return {...(draft.include?draft:{}),goal:draft.goal,mode:'crew',crew,approved:flag('approved'),
      web:false,memory:draft.include&&draft.memory===true,history:false}
  }
  async function credentials(token){
@@ -99,6 +123,7 @@ export function openCrew({call,engines,input,labels,launch,job,action,step,reloa
    }
  }
  el.oninput=e=>{
+   if(tab==='settings'&&e.target.name==='goal'&&offers){offers=null;chosen=null;network()}
    if(tab==='settings'&&['text','textarea'].includes(e.target.type)){get('approved').checked=false;reset()}
  }
  el.onclick=async e=>{
@@ -109,7 +134,19 @@ export function openCrew({call,engines,input,labels,launch,job,action,step,reloa
    busy=true;alert.textContent='';content.inert=true
    try{
      if(tab==='settings')read()
-     if(a==='add'||a==='remove'){
+     if(['findNet','useNet','clearNet'].includes(a)){
+       get('approved').checked=false;reset()
+       if(a==='findNet'){
+         offers=null;chosen=null
+         find('[data-network]').innerHTML=note('正在核对信息网来源与反馈…')
+         try{offers=await call('learning/networkCandidates',{query:draft.goal})}
+         finally{network()}
+       }else{
+         chosen=a==='useNet'?offers.items[Number(k)]:null
+         if(!chosen)offers=null
+         network()
+       }
+     }else if(a==='add'||a==='remove'){
        if(a==='add')cfg.pool.push({name:'组员 '+(cfg.pool.length+1),engine:'external',skills:['general']})
        else cfg.pool.splice(Number(k),1)
        setup()

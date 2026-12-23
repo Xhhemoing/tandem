@@ -1,14 +1,15 @@
 // Standalone multi-role supervisor for the same loopback protocol as worker.mjs.
 import {fork} from 'node:child_process'
-import {createHash} from 'node:crypto'
+import {createHash,randomUUID} from 'node:crypto'
 import {existsSync,mkdirSync,readFileSync} from 'node:fs'
 import {homedir} from 'node:os'
 import {join} from 'node:path'
 import {DatabaseSync} from 'node:sqlite'
 import {setTimeout as sleep} from 'node:timers/promises'
 import {pickup} from './worker.mjs'
+import {ensureJournal,journal,receipt} from './runtime-journal.mjs'
 
-const usage='node runtime.mjs sample | start team.json [--once] [--approve-model] | status | stop | pause ROLE | resume ROLE | engine ROLE NAME | resolve ID'
+const usage='node runtime.mjs sample | start team.json [--once] [--approve-model] [--durable [--hold]] | status | history [ID] | stop | pause ROLE | resume ROLE | engine ROLE NAME | resolve ID | recover ID --confirm | deliver ID --confirm | inspect ID --show | discard ID --confirm'
 const sample={seconds:900,parallel:2,limit:4,roles:[
  {id:'writer',engine:'stdio',allow:['stdio'],limit:2},
  {id:'audit',engine:'stdio',allow:['stdio'],limit:2}
@@ -23,18 +24,34 @@ const shape=(o,keys)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).
 const runtimeHome=process.env.TANDEM_RUNTIME_HOME||join(homedir(),'.tandem-runtime')
 const address=process.env.TANDEM_WORKER_ADDRESS
 const field=id=>'TANDEM_WORKER_'+id.toUpperCase()+'_TOKEN'
+function checkAddress(){
+ check(/^http:\/\/127\.0\.0\.1:[1-9]\d{0,4}$/.test(address)&&Number(address.split(':').at(-1))<=65535,
+   '请设置本机 TANDEM_WORKER_ADDRESS。')
+}
+function checkpointKey(){
+ const key=process.env.TANDEM_RUNTIME_KEY
+ check(/^[a-f0-9]{64}$/.test(key),'请通过 TANDEM_RUNTIME_KEY 提供专用的 32 字节随机密钥（64 位小写十六进制）。')
+ return key
+}
+function cleanEnvironment(){
+ for(const k of Object.keys(process.env)){
+  if(/^TANDEM_(?!OLLAMA_MODEL$)|^NODE_OPTIONS$/i.test(k))delete process.env[k]
+ }
+}
 function settings(path,flags){
- check(new Set(flags).size===flags.length&&flags.every(s=>s==='--once'||s==='--approve-model'))
+ check(new Set(flags).size===flags.length&&flags.every(s=>['--once','--approve-model','--durable','--hold'].includes(s)))
+ const secret=flags.includes('--durable')?checkpointKey():null,hold=flags.includes('--hold')
+ check(!hold||secret,'暂存成果需要 --durable 和独立密钥。')
  const approve=flags.includes('--approve-model'),once=flags.includes('--once')
  let cfg
  try{
   const raw=readFileSync(path,'utf8')
   if(raw.length<32000)cfg=JSON.parse(raw.replace(/^\uFEFF/,''))
  }catch{}
- check(shape(cfg,['seconds','parallel','limit','roles'])&&integer(cfg.seconds,28800)&&integer(cfg.parallel,4)&&
+ check(shape(cfg,['seconds','parallel','limit','roles','inboxRetries'])&&integer(cfg.seconds,28800)&&integer(cfg.parallel,4)&&
+   (cfg.inboxRetries===undefined||Number.isInteger(cfg.inboxRetries)&&cfg.inboxRetries>=0&&cfg.inboxRetries<=3)&&
    integer(cfg.limit,20)&&Array.isArray(cfg.roles)&&integer(cfg.roles.length,8),'无效配置。请用 sample 查看示例。')
- check(/^http:\/\/127\.0\.0\.1:[1-9]\d{0,4}$/.test(address)&&Number(address.split(':').at(-1))<=65535,
-   '请设置本机 TANDEM_WORKER_ADDRESS。')
+ checkAddress()
  const ids=new Set(),tokens=new Map()
  for(const r of cfg.roles){
   check(shape(r,['id','engine','allow','limit'])&&typeof r.id==='string'&&/^[a-z][a-z0-9_]{0,23}$/.test(r.id)&&
@@ -43,15 +60,13 @@ function settings(path,flags){
   check(r.engine==='stdio'||approve,'启动模型须显式指定 --approve-model。')
   ids.add(r.id)
   const token=process.env[field(r.id)]
-  check(/^[a-f0-9]{64}$/.test(token)&&![...tokens.values()].includes(token),'请为每个角色设置不同的专属接单凭据。')
+  check(/^[a-f0-9]{64}$/.test(token)&&token!==secret&&![...tokens.values()].includes(token),'请为每个角色设置不同的专属接单凭据。')
   tokens.set(r.id,token)
  }
  // Only the selected grant will be passed to a worker. No model process gets
  // the supervisor's set of tokens or its database path.
- for(const k of Object.keys(process.env)){
-  if(/^TANDEM_(?!OLLAMA_MODEL$)|^NODE_OPTIONS$/i.test(k))delete process.env[k]
- }
- return {...cfg,tokens,approve,once}
+ cleanEnvironment()
+ return {...cfg,tokens,approve,once,secret,hold}
 }
 
 // The separate SQLite lock is released by the OS on crash. A second process
@@ -65,18 +80,27 @@ function transaction(db,fn){
  try{const r=fn();db.exec('COMMIT');return r}
  catch(e){db.exec('ROLLBACK');throw e}
 }
-function initialize(db,cfg){
+function initialize(db,cfg,focus){
  db.exec(`PRAGMA synchronous=FULL;
  CREATE TABLE IF NOT EXISTS run(started INTEGER,deadline INTEGER,capacity INTEGER,parallel INTEGER,approved INTEGER,stopping INTEGER);
  CREATE TABLE IF NOT EXISTS roles(id TEXT PRIMARY KEY,engine TEXT,allowed TEXT,cap INTEGER,used INTEGER,paused INTEGER,queued INTEGER,fault INTEGER);
  CREATE TABLE IF NOT EXISTS ledger(id TEXT PRIMARY KEY,step TEXT,attempt INTEGER,role TEXT,engine TEXT,state TEXT,changed INTEGER);
  CREATE INDEX IF NOT EXISTS ledger_by_state ON ledger(state,changed);`)
+ ensureJournal(db)
  const started=Date.now(),deadline=started+cfg.seconds*1000
  transaction(db,()=>{
-  db.exec("UPDATE ledger SET state='review' WHERE state='active';DELETE FROM run;DELETE FROM roles")
+  db.prepare("UPDATE ledger SET state='review',changed=? WHERE state='active'").run(started)
+  db.exec('DELETE FROM run;DELETE FROM roles')
   db.prepare('INSERT INTO run VALUES(?,?,?,?,?,0)').run(started,deadline,cfg.limit,cfg.parallel,+cfg.approve)
   const add=db.prepare('INSERT INTO roles VALUES(?,?,?,?,0,0,0,0)')
   for(const r of cfg.roles)add.run(r.id,r.engine,JSON.stringify(r.allow),r.limit)
+  if(focus){
+   // Claim the saved step in this transaction before any asynchronous I/O.
+   // A concurrent discard may finish first, but it can't race the handoff.
+   check(db.prepare("UPDATE ledger SET state='active',changed=? WHERE id=? AND state='review'")
+     .run(started,focus).changes===1,'此记录已处理，未执行。')
+   db.exec('UPDATE roles SET used=1')
+  }
  })
  return deadline
 }
@@ -85,22 +109,36 @@ function status(db,live){
  const roles=db.prepare('SELECT * FROM roles ORDER BY rowid').all().map(({allowed,...r})=>({
   ...r,queued:live?r.queued:0,paused:!!r.paused,fault:!!r.fault,allow:JSON.parse(allowed)
  }))
- const rows=db.prepare("SELECT * FROM ledger WHERE state IN ('active','review') ORDER BY changed DESC").all()
+ const rows=db.prepare(`SELECT ledger.*,phase,seq,saved FROM ledger LEFT JOIN checkpoints USING(id)
+  WHERE state IN ('active','review') ORDER BY changed DESC`).all()
  const active=live?rows.filter(r=>r.state==='active'):[]
- const review=rows.filter(r=>!live||r.state==='review').map(r=>({...r,state:'review'}))
+ const idle=rows.filter(r=>!live||r.state==='review').map(r=>({...r,state:'review'}))
+ const ready=idle.filter(r=>r.phase==='ready')
+ const recoverable=idle.filter(r=>r.phase==='progress')
+ const review=idle.filter(r=>!['ready','progress'].includes(r.phase))
  const submitted=db.prepare("SELECT count(*) AS n FROM ledger WHERE state='submitted' AND changed>=?").get(session.started).n
  return {running:live,...session,approved:!!session.approved,stopping:live&&!!session.stopping,roles,submitted,
-   active:active.length,working:active,review}
+   active:active.length,working:active,review,ready,recoverable}
 }
 function control(db,live,op,args){
  const [id,engine]=args
  if(op==='status'&&!args.length)return status(db,live)
- if(op==='resolve'&&args.length===1){
+ if(op==='history'&&args.length<=1){
+  check(!args.length||/^[a-f0-9]{32}$/.test(id))
+  const events=db.prepare(`SELECT e.id,e.at,e.event,e.seq,l.step,l.attempt,l.role,l.engine
+    FROM journal_events e JOIN ledger l ON l.id=e.id WHERE (? IS NULL OR e.id=?) ORDER BY e.rowid DESC LIMIT 50`)
+    .all(id??null,id??null).reverse()
+  return {events}
+ }
+ if(op==='resolve'&&args.length===1||op==='discard'&&args.length===2&&engine==='--confirm'){
   const states=live?"state='review'":"state IN ('active','review')"
+  const saved=db.prepare('SELECT phase FROM checkpoints WHERE id=?').get(id)
+  check(op==='discard'?saved:!['ready','progress'].includes(saved?.phase),'有可继续的记录。放弃请使用 discard ID --confirm。')
   // Keep the tombstone: reviewing an uncertain result never enables replay.
-  check(db.prepare("UPDATE ledger SET state='reviewed' WHERE id=? AND "+states).run(id).changes===1,
+  check(db.prepare("UPDATE ledger SET state='reviewed',changed=? WHERE id=? AND "+states).run(Date.now(),id).changes===1,
     '没有需要核实的此项记录。')
-  return {type:'reviewed',id}
+  db.prepare('DELETE FROM checkpoints WHERE id=?').run(id)
+  return {type:op==='discard'?'discarded':'reviewed',id}
  }
  check(live,'运行时未启动。')
  if(op==='stop'&&!args.length){
@@ -128,13 +166,16 @@ function identity(row){
  const id=createHash('sha256').update(JSON.stringify(ref)).digest('hex').slice(0,32)
  return {id,ref}
 }
-function childWorker(record,token,seconds,onReceipt){
+function childWorker(record,token,seconds,onReceipt,options={}){
  const {id,ref,role,engine}=record,{step,attempt}=ref
+ const {book,hold,recover}=options
+ const session=recover?randomUUID():undefined
  const base={id,role,step,attempt}
  const args=['--limit','1','--seconds',String(seconds),...(engine==='stdio'?['--stdio']:['--engine',engine,'--approve-model'])]
  const proc=fork(new URL('./worker.mjs',import.meta.url),args,{
   execArgv:['--no-warnings'],stdio:['pipe','pipe','ignore','ipc'],windowsHide:true,
-  env:{...process.env,TANDEM_WORKER_ADDRESS:address,TANDEM_WORKER_TOKEN:token,TANDEM_WORKER_EXPECT:JSON.stringify(ref)}
+  env:{...process.env,TANDEM_WORKER_ADDRESS:address,TANDEM_WORKER_TOKEN:token,TANDEM_WORKER_EXPECT:JSON.stringify(ref),
+    ...(book?{TANDEM_WORKER_CONTINUATION:book.continuation}:{}),...(recover?{TANDEM_WORKER_RECOVER:'1'}:{})}
  })
  let rest='',waiting=false,ack=false,idle=false,stopped=false,kill
  function stop(){
@@ -145,6 +186,14 @@ function childWorker(record,token,seconds,onReceipt){
   kill.unref()
  }
  function reply(msg){
+  check(msg.session===session,'此结果不属于当前接续。')
+  if(msg.type==='checkpoint'){
+   check(waiting&&!stopped&&book&&msg.attempt===attempt&&msg.step===step&&typeof msg.text==='string'&&
+    msg.text.trim()&&msg.text.length<=32000&&msg.text.isWellFormed()&&!msg.text.includes('\0')&&!msg.text.includes(token))
+   book.checkpoint(msg.seq,msg.text)
+   emit({type:'checkpointed',...base,seq:book.seq})
+   return
+  }
   check(waiting&&!stopped&&msg.step===step&&msg.attempt===attempt&&typeof msg.text==='string'&&msg.text.trim()&&
    msg.text.length<=180000&&msg.text.isWellFormed()&&!msg.text.includes('\0'),'不匹配的回填。')
   waiting=false
@@ -152,6 +201,20 @@ function childWorker(record,token,seconds,onReceipt){
  }
  proc.stdin.on('error',()=>{})
  proc.on('error',stop)
+ if(book)proc.on('message',message=>{
+  if(stopped)return
+  try{
+   const {type}=message
+   if(type==='claim'){
+    book.verify(message.fingerprint)
+    proc.send({ack:type},e=>{if(e)stop()})
+   }else if(type==='prepare'){
+    book.stage(message.text)
+    if(!hold)book.sending()
+    proc.send({ack:type,hold:!!hold,submit:!hold},e=>{if(e)stop()})
+   }else stop()
+  }catch{stop()}
+ })
  proc.stdout.setEncoding('utf8').on('data',chunk=>{
   try{
    const lines=(rest+chunk).split('\n')
@@ -163,7 +226,8 @@ function childWorker(record,token,seconds,onReceipt){
     check(e.step===step&&e.attempt===attempt)
     if(e.type==='task'&&engine==='stdio'&&!stopped){
      waiting=true
-     emit({type:'task',...base,prompt:e.prompt})
+     emit({type:'task',...base,prompt:e.prompt,session,...(book?{workerPid:proc.pid}:{}),
+       ...(recover?{resume:{seq:book.seq,text:book.text}}:{})})
     }else if(e.type==='submitted'&&!ack){
      onReceipt()
      ack=true
@@ -174,7 +238,7 @@ function childWorker(record,token,seconds,onReceipt){
  })
  const done=new Promise(resolve=>proc.once('close',code=>{
   clearTimeout(kill)
-  resolve(ack?'submitted':idle&&code===0?'missed':'review')
+  resolve(ack?'submitted':book?.phase==='ready'?'ready':book?.phase==='progress'?'recoverable':idle&&code===0?'missed':'review')
  }))
  return {done,reply,stop,role}
 }
@@ -190,7 +254,7 @@ function attachInput(active,stop){
     if(!line.trim())continue
     const msg=JSON.parse(line)
     if(msg.type==='stop'){stop();return}
-    check(shape(msg,['type','id','step','attempt','text'])&&msg.type==='result'&&active.has(msg.id))
+    check(['result','checkpoint'].includes(msg.type)&&shape(msg,['type','id','step','attempt','text','session',...(msg.type==='checkpoint'?['seq']:[])])&&active.has(msg.id))
     active.get(msg.id).reply(msg)
    }
   }catch{stop('invalid')}
@@ -229,7 +293,18 @@ async function supervise(db,cfg){
  async function poll(r){
   if(blocked(r)){pending.delete(r.id);return}
   try{
-   const {tasks}=await pickup(address,cfg.tokens.get(r.id),'inbox',{},signal)
+   let tasks
+   for(let n=0;;n++){
+    try{
+     tasks=(await pickup(address,cfg.tokens.get(r.id),'inbox',{},signal)).tasks
+     break
+    }catch(e){
+     if(reason||!e.retryable||n>=(cfg.inboxRetries||0))throw e
+     const delayMs=500*2**n
+     emit({type:'retry',role:r.id,operation:'inbox',number:n+1,delayMs})
+     await sleep(delayMs,undefined,{signal})
+    }
+   }
    if(reason)return
    check(Array.isArray(tasks))
    const entries=tasks.map(identity).filter(({id})=>!seen.get(id)).slice(0,cfg.limit-used)
@@ -245,19 +320,23 @@ async function supervise(db,cfg){
  function launch({id,role,engine,ref}){
   let worker
   try{
+   const book=cfg.secret?journal(db,{id,role,engine,ref,step:ref.step,attempt:ref.attempt},cfg.secret):null
    worker=childWorker({id,ref,role,engine},cfg.tokens.get(role),Math.max(1,Math.ceil((deadline-Date.now())/1000)),()=>{
-    end.run('submitted',Date.now(),id)
+    receipt(db,id)
     submitted++
-   })
+   },{book,hold:cfg.hold})
   }catch{end.run('review',Date.now(),id);stop('error');return}
   active.set(id,worker)
   worker.done.then(state=>{
    active.delete(id)
    nextPoll=0
-   if(state==='review'){
+   if(state==='ready'){
+    end.run('review',Date.now(),id)
+    emit({type:'ready',id,role,step:ref.step,attempt:ref.attempt})
+   }else if(state==='review'||state==='recoverable'){
     end.run('review',Date.now(),id)
     db.prepare('UPDATE roles SET fault=1,queued=0 WHERE id=?').run(role)
-    emit({type:'review',id,role,step:ref.step,attempt:ref.attempt})
+    emit({type:state,id,role,step:ref.step,attempt:ref.attempt})
     failed=true
    }else if(state==='missed'){
     // No reserved attempt was found, so the worker neither invoked a model
@@ -315,29 +394,96 @@ async function supervise(db,cfg){
   stop('error')
   await Promise.all([...active.values()].map(w=>w.done))
   if(cfg.roles.some(r=>r.allow.includes('stdio')))process.stdin.destroy()
-  db.exec("UPDATE ledger SET state='review' WHERE state='active';UPDATE roles SET queued=0")
+  db.prepare("UPDATE ledger SET state='review',changed=? WHERE state='active'").run(Date.now())
+  db.exec("UPDATE roles SET queued=0")
  }
  emit({type:'done',reason,submitted,used})
  if(failed||['error','invalid'].includes(reason))process.exitCode=1
 }
 
+async function continueOne(db,action,[id,approval,...extra]){
+ check(!extra.length&&/^[a-f0-9]{32}$/.test(id)&&approval===(action==='inspect'?'--show':'--confirm'))
+ const row=db.prepare("SELECT * FROM ledger WHERE id=? AND state IN ('review','active')").get(id)
+ check(row,'没有匹配的待核对记录。')
+ const secret=checkpointKey()
+ let book
+ try{book=journal(db,row,secret)}
+ catch{throw new Problem('无法读取已保存的记录。请检查专用密钥和数据完整性。')}
+ check(book.ref&&identity(book.ref).id===id,'此步骤没有可用的加密快照。')
+ const {step,attempt,role}=row
+ const base={id,step,attempt,role}
+ if(action==='inspect')return emit({type:'snapshot',...base,phase:book.phase,seq:book.seq,text:book.text})
+ checkAddress()
+ const token=process.env[field(role)]
+ check(token!==secret&&/^[a-f0-9]{64}$/.test(token),'请设置对应角色的专属接单凭据，未提交。')
+ cleanEnvironment()
+ const single={seconds:action==='deliver'?20:1800,limit:1,parallel:1,approve:false,roles:[{id:role,engine:'stdio',allow:['stdio'],limit:1}]}
+ const release=()=>db.prepare("UPDATE ledger SET state='review',changed=? WHERE id=? AND state='active'").run(Date.now(),id)
+ if(action==='deliver'){
+  check(book.phase==='ready','仅能交付尚未尝试提交的完整结果。回执不明时请先在工作台核对。')
+  initialize(db,single,id)
+  try{
+   const reply=await pickup(address,token,'take',{...book.ref,reserve:60,continuation:book.continuation,recover:true},
+     AbortSignal.timeout(10000))
+   const lease=reply.lease
+   check(typeof lease==='string'&&lease.length>0&&typeof reply.prompt==='string')
+   book.verify(createHash('sha256').update(reply.prompt).digest('hex'))
+   transaction(db,()=>{
+    check(!db.prepare('SELECT stopping FROM run').get().stopping,'已停止，未提交，保留暂存结果。')
+    book.sending()
+   })
+   await pickup(address,token,'submit',{...book.ref,text:book.text,lease},AbortSignal.timeout(10000))
+   receipt(db,id)
+  }catch(e){
+   if(book.phase==='sending')throw new Problem('提交回执未确认。请在工作台核对，本轮禁止重发。')
+   if(e instanceof Problem&&e.message!==usage)throw e
+   throw new Problem('工作台未确认原授权、轮次或提示。未提交，保留暂存结果。')
+  }finally{release()}
+  return emit({type:'submitted',...base})
+ }
+ check(action==='recover'&&book.phase==='progress'&&row.engine==='stdio','只有已确认的客户端进度可以继续。')
+ // Recovery explicitly takes over a single attempt. Neither an old model
+ // authorization nor a previously configured grant is reused.
+ initialize(db,single,id)
+ const worker=childWorker({...row,ref:book.ref},token,1800,()=>receipt(db,id),{book,hold:true,recover:true})
+ const stop=()=>worker.stop()
+ const timer=setInterval(()=>{
+  try{if(db.prepare('SELECT stopping FROM run').get().stopping)stop()}
+  catch{stop()}
+ },200)
+ process.once('SIGINT',stop)
+ process.once('SIGTERM',stop)
+ process.stdout.on('error',stop)
+ attachInput(new Map([[id,worker]]),stop)
+ try{
+  const state=await worker.done
+  check(state==='ready','未提交。请检查原授权、轮次或工作进程，先前进度仍保留。')
+  emit({type:'ready',...base})
+ }finally{clearInterval(timer);process.stdin.destroy();release()}
+}
+
 async function main([action,...args]){
  if(action==='--help')return console.log(usage)
  if(action==='sample')return console.log(JSON.stringify(sample,null,2))
- check(['start','pause','resume','engine','stop','status','resolve'].includes(action))
+ const single=['inspect','recover','deliver'].includes(action)
+ check(single||['start','pause','resume','engine','stop','status','history','resolve','discard'].includes(action))
  const cfg=action==='start'?settings(args[0],args.slice(1)):null
- if(action==='status'&&!args.length&&!existsSync(join(runtimeHome,'state.sqlite'))){
-  return emit({running:false,active:0,submitted:0,working:[],review:[],roles:[]})
+ if(!cfg&&!existsSync(join(runtimeHome,'state.sqlite'))){
+  if(action==='status'&&!args.length)return emit({running:false,active:0,submitted:0,working:[],review:[],roles:[],ready:[],recoverable:[]})
+  if(action==='history'&&args.length<=1)return emit({events:[]})
+  throw new Problem('此目录尚无运行记录。')
  }
  if(cfg)mkdirSync(runtimeHome,{recursive:true,mode:0o700})
  const owner=new DatabaseSync(join(runtimeHome,'owner.sqlite'))
  let db
  try{
   const live=!acquire(owner)
-  check(!cfg||!live,'此目录已有运行时。')
+  check(!(cfg||single)||!live,'此目录已有运行时。请先等待其退出或执行 stop。')
   db=new DatabaseSync(join(runtimeHome,'state.sqlite'))
   db.exec('PRAGMA busy_timeout=2500')
+  if(!cfg)ensureJournal(db)
   if(cfg)await supervise(db,cfg)
+  else if(single)await continueOne(db,action,args)
   else emit(transaction(db,()=>control(db,live,action,args)))
  }finally{db?.close();owner.close()}
 }

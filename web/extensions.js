@@ -1,4 +1,7 @@
 import {format,permissions,evaluate,showMetric,programFormat,available,transition} from './manifest.js'
+import {sdkFormat,sdkAction,sdkSource} from './sdk.js'
+import {sdkUI} from './sdk-ui.js'
+import {board,notebook,sdkPrompt} from './sdk-demo.js'
 
 // Every element and event is created by the host. Manifest strings are text nodes.
 const sample={
@@ -241,6 +244,7 @@ export function openExtensions({call,onResult,onPrompt,readDraft,text='',title='
    if(!items.length)list.append(hint('此项目尚未安装插件。试用审稿台可体验多步操作，访谈排期可估算工时。'))
    for(const item of items){
      const info=el('div','',el('h3','',item.title),meta(item))
+     if(item.sdk)info.append(el('small','ex-meta',' · 小应用'))
      if(item.pinned)info.append(el('small','ex-meta',' · 已固定'))
      if(item.description)info.append(hint(item.description))
      list.append(el('div','ex-item',info,item.enabled?button('打开',()=>open(item.id)):
@@ -248,22 +252,36 @@ export function openExtensions({call,onResult,onPrompt,readDraft,text='',title='
    }
    const actions=row()
    if(onPrompt)actions.append(button('让 Agent 制作',make,'main'))
-   actions.append(button('导入插件',()=>importer()),button('预览审稿台',()=>preview(JSON.stringify(desk)),'quiet'),
+   actions.append(button('小应用工坊',workshop),button('导入插件',()=>importer()),button('预览审稿台',()=>preview(JSON.stringify(desk)),'quiet'),
      button('预览访谈排期',()=>preview(JSON.stringify(sample)),'quiet'))
    show('项目插件',actions,list,hint('输入和操作只保存在此项目。可在管理中把常用插件固定到侧栏。'))
  }
- function make(){
+ function workshop(){
+   show('小应用工坊',row(back(),button('编写小应用',()=>importer(board),'line'),
+     ...(onPrompt?[button('让 Agent 编写',()=>make(true),'main')]:[])),
+     hint('这里运行并肩 SDK 的受限程序。只访问本应用的状态和手动输入，无法读取浏览器、账户或文件。'),
+     el('div','ex-list',
+       el('div','ex-item',el('div','',el('h3','','交付看板'),hint('动态添加事项，逐一核对，生成待办摘要。')),
+         button('预览交付看板',()=>preview(board))),
+       el('div','ex-item',el('div','',el('h3','','交接簿'),hint('接收摘要，附上复核意见，保存到此项目。')),
+         button('预览交接簿',()=>preview(notebook)))),
+     hint('想把待办交给交接簿，请安装两个示例，并分别勾选「允许手动交接应用摘要」。每次交接都要核对内容和接收方。'))
+ }
+ function make(sdk=false){
    const goal=control('textarea','工具需求')
    const mode=control('select','插件类型')
    mode.add(new Option('交互应用 · 按钮、状态与进度','program'))
    mode.add(new Option('计算表单 · 输入、指标与提示','form'))
+   mode.add(new Option('SDK 小应用 · 列表、组件、函数和交接','sdk'))
+   if(sdk)mode.value='sdk'
    goal.rows=4;goal.maxLength=1200
    goal.placeholder='例如，统计本周评审清单的进度，遇到阻塞项时给出提醒。'
    show('让 Agent 制作',field('插件类型',mode),field('工具需求',goal),
      hint('将制作说明和你的需求放入新对话。你可以先编辑，再选择执行者并发送。收到回复后可直接预览插件。'),
      row(back(),button('生成对话草稿',async()=>{
        if(!goal.value.trim())throw Error('请先写下工具需求。')
-       await onPrompt(recipe(goal.value.trim(),mode.value==='program'))
+       const value=goal.value.trim()
+       await onPrompt(mode.value==='sdk'?sdkPrompt(value):recipe(value,mode.value==='program'))
        dialog.close()
      },'main')))
  }
@@ -273,7 +291,7 @@ export function openExtensions({call,onResult,onPrompt,readDraft,text='',title='
    fieldArea.value=source
    fieldArea.spellcheck=false
    const file=control('file','选择 JSON 文件')
-   file.accept='.json,.txt,.md,application/json'
+   file.accept='.json,.txt,.md,.tandem,application/json'
    file.onchange=()=>perform(async()=>{
      const selection=file.files[0]
      if(!selection)return
@@ -282,14 +300,15 @@ export function openExtensions({call,onResult,onPrompt,readDraft,text='',title='
      if(value.length>180000)throw Error('请节选插件声明。')
      fieldArea.value=value
    })
-   show('导入插件',field('选择 JSON 文件',file),field('插件 JSON',fieldArea),
-     hint('可粘贴完整 JSON 或单个插件代码块。仅支持并肩声明格式，不运行第三方脚本。'),
+   show('导入插件',field('选择插件文件',file),field('插件 JSON 或 SDK 源码',fieldArea),
+     hint('可粘贴完整 JSON、单个插件代码块或并肩 SDK 源码。普通 JavaScript、HTML 与第三方库不可用。'),
      row(back(),button('预览插件',()=>preview(fieldArea.value),'main')))
  }
  async function preview(source,origin=''){
    let staged
    try{staged=await call('preview',{text:source})}catch(e){importer(source);throw e}
    const {manifest:m,previous,values,kept}=staged
+   const sdk=m.format===sdkFormat
    const blocked=previous&&previous.version>=m.version
    const grants=grantPanel(m)
    const actions=row(back(),button('编辑声明',()=>importer(source),'quiet'))
@@ -303,9 +322,15 @@ export function openExtensions({call,onResult,onPrompt,readDraft,text='',title='
    if(m.description)section.append(hint(m.description))
    if(origin)section.append(hint('来自本机文稿 · '+origin.slice(0,70)))
    if(blocked)section.append(hint('本项目已有 v'+previous.version+'。更新需使用更高版本，当前仅可试用。'))
-   else if(previous)section.append(hint('将替换「'+previous.title+'」v'+previous.version+'，沿用 '+kept.length+' 项兼容输入。未沿用的字段将重置，权限需重新勾选。'))
+   else if(previous)section.append(hint('将替换「'+previous.title+'」v'+previous.version+'。'+(sdk?
+     (staged.compatible?'安装后沿用原应用状态。':'原状态无法显示，更新时将重置。')+'仅保留上一版及更新前的数据，可回退一次。':
+     '沿用 '+kept.length+' 项兼容输入。未沿用的字段将重置。')+'权限需重新勾选。'))
    const trial=el('div','ex-trial')
    function draw(values){
+      if(sdk)return trial.replaceChildren(sdkUI(m,values,{button,invoke:(slot,fields)=>{
+        draw(sdkAction(m,values,slot,fields))
+        status.textContent='正在试用。关闭预览或安装时会丢弃试用数据。'
+      }}))
       const form=inputs(m,values,null,(a,read)=>button(a.label,()=>{
         const next=transition(m,read(),a.id)
         draw(next.values)
@@ -317,16 +342,17 @@ export function openExtensions({call,onResult,onPrompt,readDraft,text='',title='
    if(m.actions)section.append(hint(m.actions.length+' 个按钮。每次点击都只修改此插件，不能代你发送或发布。'))
    const body=[section,trial,
      hint('试用输入不会保存。安装后使用声明中的初始值或已兼容的旧值。'),
-     details('检查完整声明',el('pre','',JSON.stringify(m,null,2)))]
+     details(sdk?'检查小应用源码':'检查完整声明',el('pre','',sdk?sdkSource(m):JSON.stringify(m,null,2)))]
    if(!blocked){
      body.push(el('div','',el('h3','','允许的操作'),grants.panel,
-       hint('可留空。已授权的操作仍需预览并确认。插件不能读取其他材料、联网或执行代码。')))
+       hint('可以留空。带出内容需另行核对和确认。小应用只在受限解释器中运行，不能联网或访问系统。')))
    }
    show('预览插件',...body,actions)
  }
  function tool(item){
    if(!item.enabled)return manage(item)
    const m=item.manifest
+   if(m.format===sdkFormat)return sdkTool(item)
    const save=button('保存输入',async()=>{
      const next=await call('save',{...ref(item),values:form.read().values})
      tool(next);status.textContent='已保存，重新打开后仍可使用。'
@@ -382,6 +408,49 @@ export function openExtensions({call,onResult,onPrompt,readDraft,text='',title='
    show(m.title,tools,incoming,form.body,footer)
    status.textContent='v'+m.version+' · '+(m.description||'本机表单')
  }
+ function sdkTool(item){
+   const m=item.manifest
+   const toolbar=row(back(),button('管理插件',()=>{if(leave())manage(item)},'quiet'))
+   const footer=row()
+   if(item.undo)footer.append(button('撤销上次操作',async()=>{
+     if(!leave())return
+     tool(await call('undo',ref(item)))
+     status.textContent='已恢复到上一次保存的状态。'
+   }))
+   const gated=[]
+   for(const grant of item.grants){
+     const send=grant==='draft'?onPrompt:onResult
+     if(grant==='transfer')gated.push(button('交给小应用',()=>handoff(item),'main'))
+     else if(send)gated.push(button(permissions[grant],()=>review(item,grant,send)))
+   }
+   footer.append(...gated,button('重新读取',()=>{if(leave())return open(m.id)},'quiet'))
+   const body=sdkUI(m,item.values,{button,dirty(){
+     dirty=true
+     for(const n of gated)n.disabled=true
+     status.textContent='输入尚未保存。请先用应用内按钮处理本次输入。'
+   },async invoke(slot,fields){
+     const next=await call('invoke',{...ref(item),slot,fields})
+     tool(next)
+     status.textContent='已保存到此项目。可撤销一次。'
+   }})
+   show(m.title,toolbar,body,footer)
+   status.textContent='小应用 · v'+m.version+(m.description?' · '+m.description:'')
+ }
+ async function handoff(item){
+   const {text}=await call('prepare',{...ref(item),permission:'transfer'})
+   const {items}=await call('list')
+   const choices=items.filter(t=>t.id!==item.manifest.id&&t.enabled&&t.sdk&&t.grants.includes('transfer'))
+   if(!choices.length)throw Error('请先安装另一个小应用，并在管理插件中为双方开启手动交接。')
+   const target=control('select','接收应用')
+   for(const t of choices)target.add(new Option(t.title+' · '+t.id,t.id))
+   show('交接应用摘要',field('接收应用',target),el('pre','ex-preview',text),
+     hint('确认后会将以上文字交给接收应用，运行一次接收操作并保存。仅限本项目，确认前请检查敏感信息。'),
+     row(button('返回',()=>tool(item)),button('确认交接',async()=>{
+       const {id,rev}=choices.find(t=>t.id===target.value)
+       tool(await call('handoff',{...ref(item),target:{id,rev},confirmed:true}))
+       status.textContent='已保存接收应用的处理结果。可撤销一次。'
+     },'main')))
+ }
  async function review(item,permission,send){
    const request={...ref(item),permission}
    const {text}=await call('prepare',request)
@@ -408,6 +477,17 @@ export function openExtensions({call,onResult,onPrompt,readDraft,text='',title='
      manage(await call('toggle',{...ref(item),enabled:!item.enabled}))
    }))
    const auth=row()
+   if(m.format===sdkFormat){
+     controls.append(button('编辑新版本',()=>importer(sdkSource({...m,version:m.version+1}))))
+     if(item.previous)controls.append(button('回退版本',()=>{
+       show('回退到 v'+item.previous.manifest.version+'？',
+         hint('将恢复上一版代码和当时的数据。本版新增内容会被丢弃，授权与固定入口也会清除。'),
+         row(button('取消',()=>manage(item)),button('确认回退',async()=>{
+           manage(await call('rollback',{...ref(item),confirmed:true}))
+           status.textContent='已回退。需要时请重新授权。'
+         },'line red')))
+     }))
+   }
    if(m.permissions.length)auth.append(button('保存授权',async()=>{
       manage(await call('grants',{...ref(item),confirmed:true,grants:grants.read()}))
       status.textContent='已保存权限。'
@@ -429,7 +509,7 @@ export function openExtensions({call,onResult,onPrompt,readDraft,text='',title='
    show('管理插件',controls,el('div','',el('h3','',m.title),meta(m)),
      hint('本项目可固定一个插件，固定后会替换原快捷入口。停用或升级后需重新固定。'),
      el('div','',el('strong','','允许的操作'),grants.panel,auth),
-     details('检查完整声明',el('pre','',JSON.stringify(m,null,2))),
+     details(m.format===sdkFormat?'检查小应用源码':'检查完整声明',el('pre','',m.format===sdkFormat?sdkSource(m):JSON.stringify(m,null,2))),
      hint('导出包含声明及其初始值，不含已保存输入或授权。分享前请检查内容。'),
      row(exporting,button('导入更新',()=>importer()),remove))
  }

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width,initial-scale=1">
+ <meta name="referrer" content="no-referrer">
+ <meta name="robots" content="noindex,nofollow">
+ <meta name="color-scheme" content="light dark">
+ <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; connect-src 'none'">
+ <title>Tandem · 并肩评审</title>
+ <link rel="stylesheet" href="site.css">
+ <link rel="stylesheet" href="review.css">
+ <link rel="icon" href="mark.svg" type="image/svg+xml">
+ <script src="review.js" defer></script>
+</head>
+<body>
+ <header><span class="brand"><img src="mark.svg" alt="" width="28" height="28">Tandem</span><button id="locale" type="button">English</button></header>
+ <main>
+  <noscript>请允许 JavaScript 查看评审副本。 Enable JavaScript to open this copy.</noscript>
+  <p id="error" role="alert"></p>
+  <article hidden>
+   <p class="label" data-en="REVIEW COPY">评审副本</p>
+   <h1 id="title"></h1>
+   <p id="content" dir="auto"></p>
+   <p class="note" id="expires"></p>
+   <p class="note" data-en="This copy came from the link. The sender and content are unverified. Do not forward the link or include secrets in your reply.">内容来自链接，发送人和内容未经验证。请勿转发或在反馈里填写敏感信息。</p>
+   <form autocomplete="off">
+    <label><span data-en="Your name">你的署名</span><input id="display" required maxlength="40"></label>
+    <label><span data-en="Recommendation">评审意见</span>
+     <select id="decision"><option value="unclear" data-en="Needs clarification">还需确认</option><option value="revise" data-en="Request changes">建议修改</option><option value="ok" data-en="Looks good">可以采用</option></select></label>
+    <label><span data-en="Comments">反馈内容</span><textarea id="note" rows="4" required maxlength="2000"></textarea></label>
+    <button class="primary" data-en="Make a reply code">生成回执</button>
+   </form>
+   <div id="result" hidden>
+    <label><span data-en="Reply code">回执码</span><textarea readonly id="receipt" rows="3"></textarea></label>
+    <p data-en="Send this code back privately. Nothing has been submitted. Only the first code imported by the sender counts.">请私下发回这段回执。页面不会自动提交，发起人只能导入一次。</p>
+    <div class="actions"><button type="button" id="copy" class="primary" data-en="Copy code">复制回执</button><button type="button" id="edit" data-en="Edit">修改</button></div>
+    <p id="status" role="status"></p>
+   </div>
+  </article>
+ </main>
+</body>
+</html>

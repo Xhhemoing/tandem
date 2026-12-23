@@ -57,6 +57,9 @@ body:has(#teamNav[aria-current=page]) #history button.active{background:none;fon
 .guestPanel [role=alert]:not(:empty){margin-bottom:14px}
 .guestPanel .row{align-items:start;font-size:14px}
 .guestPanel [readonly]{font-family:monospace}
+.guestPanel #guestQR img{display:block;margin:14px auto 0;width:min(100%,340px);height:auto;image-rendering:pixelated}
+.guestPanel #guestWarning{border-inline-start:3px solid currentColor;padding-inline-start:12px}
+.guestPanel #guestInbox textarea{font:14px/1.45 monospace;margin-bottom:10px}
 .teamOwner{padding-bottom:18px;border-bottom:1px solid var(--line);font-size:14px;flex-wrap:wrap}
 .teamAvatar{display:grid;place-items:center;background:var(--wash);color:var(--green);width:29px;height:29px;border-radius:50%;font-size:13px;font-weight:600}
 .teamOwner select{background:var(--paper);border-color:transparent}

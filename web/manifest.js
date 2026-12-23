@@ -1,7 +1,9 @@
 // A shared, closed grammar. No scripts, URLs as controls, expressions or host-selected commands.
 export const format='tandem-extension-1'
 export const programFormat='tandem-extension-2'
-export const permissions={material:'带入对话材料',draft:'填入本机草稿',readDraft:'手动读取输入框节选'}
+export const permissions={material:'带入对话材料',draft:'填入本机草稿',readDraft:'手动读取输入框节选',transfer:'允许手动交接应用摘要'}
+export const hasSDK=text=>typeof text==='string'&&text.length<=180000&&
+  (/^[ \t]*\/\/ tandem-sdk-1 /m.test(text)||/^\s*\{/.test(text)&&/"format"\s*:\s*"tandem-sdk-1"/.test(text))
 const maxSource=180000, maxManifest=48000
 const own=(object,key)=>Object.hasOwn(object,key)
 const numeric=value=>typeof value==='number'&&Number.isFinite(value)&&Math.abs(value)<=1e9
@@ -97,7 +99,7 @@ function validate(raw){
   validateValue(f,f.initial);refs.set(f.id,f)
  }
  for(const key of ['metrics','rules','permissions'])if(!own(raw,key))raw[key]=[]
- validateGrants(raw.permissions,program?Object.keys(permissions):['material','draft'])
+ validateGrants(raw.permissions,program?['material','draft','readDraft']:['material','draft'])
  collection(raw.metrics,12)
  for(const metric of raw.metrics){
   keys(metric,['id','label','op','args','digits','unit'])
@@ -230,6 +232,7 @@ export function parseExtension(source){
  return validate(raw)
 }
 export function detectExtension(text){
+ if(hasSDK(text))return true
  if(typeof text!=='string'||text.length>maxSource||(!text.includes(format)&&!text.includes(programFormat)))return false
  try{parseExtension(text);return true}catch{return false}
 }

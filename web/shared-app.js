@@ -1,4 +1,4 @@
-import {parseApp,sampleApp,appPrompt,compatible,report,displayValue,availableActions,recordValues} from './app-schema.js'
+import {parseApp,sampleApp,appPrompt,compatible,report,displayValue,availableActions,recordValues,independentCells} from './app-schema.js'
 import {evaluate,showMetric} from './manifest.js'
 
 const h=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -108,7 +108,7 @@ export function openApp({task,state,call,makeSharedApp,onChange,onDraft}){
  }
  function editor(r){
   const {model}=data
-  editing={id:r?.id||crypto.randomUUID(),rev:r?.rev??0,model}
+  editing={id:r?.id||crypto.randomUUID(),rev:r?.rev??0,model,initial:r?.values}
   const input=f=>{
    const value=r?.values[f.id]??f.initial
    const attr=' data-col="'+h(f.id)+'" aria-label="'+h(f.label)+'"'
@@ -141,9 +141,29 @@ export function openApp({task,state,call,makeSharedApp,onChange,onDraft}){
     messages.map(m=>'<p class="saNote">'+h(m)+'</p>').join('')
   }catch(e){out.textContent=e.message}
  }
+ function changedCells(values){
+  if(!editing.initial||!independentCells(editing.model))return
+  return Object.keys(values).filter(k=>values[k]!==editing.initial[k])
+ }
  function checkEdit(){
   const r=row(editing.id)
-  const stale=!data.permissions.edit||data.model.version!==editing.model.version||r?.archived||(r?.rev??0)!==editing.rev
+  const changed=(r?.rev??0)!==editing.rev
+  const cells=changed&&changedCells(fields())
+  const stale=!data.permissions.edit||data.model.version!==editing.model.version||r?.archived||
+    changed&&(!r||!cells||cells.some(k=>(r.cells?.[k]??r.rev)>editing.rev))
+  if(changed&&!stale){
+   for(const input of el.querySelectorAll('[data-col]')){
+    const key=input.dataset.col
+    if(cells.includes(key))continue
+    if(input.type==='checkbox')input.checked=r.values[key]
+    else input.value=r.values[key]
+   }
+   editing.initial=r.values;editing.rev=r.rev
+   formula()
+   find('.saConflict').textContent='已同步同伴修改的其他字段。你的输入已保留，请核对后保存。'
+   find('[data-app=save]').disabled=false
+   return
+  }
   find('.saConflict').innerHTML=stale?'记录或权限已变更。请先复制要保留的输入。'+(r&&!r.archived&&data.permissions.edit?btn('latest','读取最新记录','link'):''):''
   find('[data-app=save]').disabled=!!stale
  }
@@ -217,7 +237,9 @@ export function openApp({task,state,call,makeSharedApp,onChange,onDraft}){
    case 'save':{
     const values=recordValues(editing.model,fields())
     if(editing.model.flow)delete values[editing.model.flow.field]
-    return mutate('appsave',{row:editing.id,rev:editing.rev,values,version:editing.model.version})
+    const changes=changedCells(values)
+    if(changes&&!changes.length)return list()
+    return mutate('appsave',{row:editing.id,rev:editing.rev,values,changes,version:editing.model.version})
    }
    case 'step':return mutate('appaction',{...base,step})
    case 'archive':return mutate('apparchive',{...base,archived:!r.archived})
@@ -249,7 +271,7 @@ export function openApp({task,state,call,makeSharedApp,onChange,onDraft}){
  }
  el.oninput=e=>{
   if(e.target.id==='saSearch'){filter.search=e.target.value;results();return}
-  if(mode==='edit'){dirty=true;formula()}
+  if(mode==='edit'){dirty=true;formula();if(find('[data-app=save]').disabled)checkEdit()}
   if(mode==='settings')dirty=true
  }
  el.onchange=e=>{

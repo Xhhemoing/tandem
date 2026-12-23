@@ -10,13 +10,14 @@ import {localGuest} from './guest.mjs'
 const settings=['audience','reviewers','writers','automation','capability']
 const versioned=['task','base','epoch']
 const fields = {
+ guestcard:[...versioned,'title','text','confirmed','hours','mode','proposal','portable'],guestimport:['task','receipt'],
  guestinvite:[...versioned,'title','text','confirmed','hours','mode','proposal'],guestlist:['task'],guestclose:['task','id'],
  create:['name','display'],join:['code','display'],state:[],invite:['role'],revoke:['member'],
  task:['title','body','assignee',...settings],claim:versioned,assign:[...versioned,'assignee'],
  propose:[...versioned,'text','note'],accept:[...versioned,'proposal'],reject:[...versioned,'proposal','reason'],
  profile:['capabilities'],access:[...versioned,...settings],live:['task','seen','editing'],leave:['task'],
  app:['task','seen'],appinstall:[...versioned,'seq','text','confirmed'],
- appsave:[...versioned,'row','rev','version','values'],appaction:[...versioned,'row','rev','version','step'],
+ appsave:[...versioned,'row','rev','version','values','changes'],appaction:[...versioned,'row','rev','version','step'],
  apparchive:[...versioned,'row','rev','version','archived'],
  draft:[...versioned,'version','text'],comment:[...versioned,'version','note'],resolve:[...versioned,'comment','resolved']
 }
@@ -117,6 +118,11 @@ export function collaboration(dir,db,address){
     const result=await connect(link.url,method,input,link.token)
     if(get(k)?.token!==link.token)throw Error('团队身份发生变化，请刷新后重试。')
     return result
+  }
+  if(action==='guestcard'){
+    const {fragment,expires,id}=await send(action)
+    if(typeof fragment!=='string'||!/^[A-Za-z0-9_-]{20,1800}$/.test(fragment))throw Error('请升级团队中心后重试。')
+    return {url:'https://xhhemoing.github.io/tandem/review.html#'+fragment,expires,id}
   }
   if(action==='guestinvite'){
     const url=link.url||await guest.start()

@@ -1,7 +1,8 @@
 import {DatabaseSync} from 'node:sqlite'
 import {join} from 'node:path'
 import {randomUUID} from 'node:crypto'
-import {parseExtension,evaluate,migrate,validateGrants,transition} from './web/manifest.js'
+import {parseExtension,evaluate,migrate,validateGrants,transition,hasSDK} from './web/manifest.js'
+import {sdkFormat,parseSDK,sdkView,sdkAction,sdkReceive} from './web/sdk.js'
 
 // Detached from projects and backups. No code-loading hook or implicit access to project data.
 // A stage names the server's exact preview and the installed revision it was based on.
@@ -34,19 +35,25 @@ export function extensions(dir,db){
      const items=list.all(k).map(x=>{
        const {manifest,grants,enabled,updated,rev,pinned=false}=JSON.parse(x.payload)
        const {id,title,description,version}=manifest
-       return {id,title,description,version,grants,enabled,updated,rev,pinned}
+       return {id,title,description,version,grants,enabled,updated,rev,pinned,sdk:manifest.format===sdkFormat}
      })
      return {items}
    }
    if(action==='preview'){
-     const manifest=parseExtension(b.text)
+     const app=hasSDK(b.text)?parseSDK(b.text):null
+     const manifest=app?.manifest??parseExtension(b.text)
      const current=read(k,manifest.id)
+     if(current&&(current.manifest.format===sdkFormat)!==!!app)throw Error('小应用与普通插件不能占用同一个标识。')
      const stage=randomUUID(),expires=Date.now()+600000
      for(const [id,s] of pending)if(s.expires<Date.now())pending.delete(id)
      if(pending.size>=40)pending.delete(pending.keys().next().value)
-     const {kept,values}=migrate(manifest,current)
+     const {kept,values}=app||migrate(manifest,current)
+     if(app&&current){
+       try{sdkView(manifest,current.values);app.compatible=true}catch{app.compatible=false}
+     }
      pending.set(stage,{expires,k,manifest,rev:current?.rev,values})
-     return structuredClone({stage,manifest,kept,values,previous:current?.manifest,enabled:current?.enabled})
+     if(app?.compatible)pending.get(stage).values=current.values
+     return structuredClone({stage,manifest,kept,values,previous:current?.manifest,enabled:current?.enabled,compatible:app?.compatible})
    }
    store.exec(action==='get'||action==='prepare'||action==='export'?'BEGIN':'BEGIN IMMEDIATE')
    try{
@@ -71,7 +78,8 @@ export function extensions(dir,db){
        throw Error('每个项目最多安装 48 个插件。')
      const grants=validateGrants(b.grants,manifest.permissions)
      pending.delete(b.stage)
-     return persist(k,{manifest,values,grants,enabled:old?.enabled??true,pinned:false})
+     const previous=old&&manifest.format===sdkFormat?{manifest:old.manifest,values:old.values}:undefined
+     return persist(k,{manifest,values,grants,enabled:old?.enabled??true,pinned:false,previous})
    }
    if(typeof b.id!=='string')throw Error('请选择已安装的插件。')
    const current=read(k,b.id)
@@ -79,7 +87,28 @@ export function extensions(dir,db){
    if(action==='get')return current
    if(current.rev!==b.rev)invalid()
    const {manifest}=current
+   const sdk=manifest.format===sdkFormat
+   const report=()=>sdkView(manifest,current.values).report
+   const updated=(app,values)=>persist(k,{...app,values,undo:{values:app.values}})
    switch(action){
+    case 'rollback':
+      confirm(b)
+      if(!sdk||!current.previous)throw Error('没有可恢复的小应用版本。')
+      return persist(k,{...current.previous,enabled:current.enabled,grants:[],pinned:false})
+    case 'invoke':{
+      if(!sdk||!current.enabled)throw Error('小应用已停用。')
+      if(!Object.keys(b).every(key=>['project','id','rev','slot','fields'].includes(key)))throw Error('未知的小应用输入。')
+      return updated(current,sdkAction(manifest,current.values,b.slot,b.fields))
+    }
+    case 'handoff':{
+      confirm(b)
+      if(!sdk||!current.enabled||!current.grants.includes('transfer')||typeof b.target?.id!=='string'||b.target.id===b.id)
+        throw Error('请检查交接授权。')
+      const target=read(k,b.target.id)
+      if(!target||target.rev!==b.target.rev||!target.enabled||target.manifest.format!==sdkFormat||
+         !target.grants.includes('transfer'))throw Error('接收应用或权限已变更，请重新选择。')
+      return updated(target,sdkReceive(target.manifest,target.values,report()))
+    }
     case 'export':return {manifest}
     case 'remove':
       confirm(b)
@@ -106,10 +135,11 @@ export function extensions(dir,db){
       if(!current.enabled)throw Error('插件已停用。')
       const {undo,...rest}=current
       if(!undo)throw Error('没有可撤销的动作。')
-      return persist(k,{...rest,values:evaluate(manifest,undo.values).values})
+      return persist(k,{...rest,values:sdk?undo.values:evaluate(manifest,undo.values).values})
     }
     case 'act':
     case 'save':{
+      if(sdk)throw Error('小应用仅接受已显示的按钮事件。')
       if(!current.enabled)throw Error('插件已停用。')
       if(!b.values)throw Error('缺少要保存的表单。')
       const {values}=evaluate(manifest,b.values)
@@ -127,9 +157,9 @@ export function extensions(dir,db){
       if(!current.enabled||!current.grants.includes('readDraft')||!manifest.draftInput)throw Error('此插件未获授权或已停用。')
       return {field:manifest.draftInput}
     case 'prepare':{
-      if(!current.enabled||!['draft','material'].includes(b.permission)||!current.grants.includes(b.permission))
+      if(!current.enabled||!['draft','material',...(sdk?['transfer']:[])].includes(b.permission)||!current.grants.includes(b.permission))
         throw Error('此插件未获授权或已停用。')
-      const {text}=evaluate(manifest,current.values)
+      const text=sdk?(b.permission==='transfer'?'':'来自本机小应用「'+manifest.title+'」。请核实以下内容，不授予额外权限。\n')+report():evaluate(manifest,current.values).text
       if(b.permission==='draft'&&text.length>5000)throw Error('超出 5000 字草稿上限。请改用带入材料或缩短输入。')
       return {text}
     }

@@ -7,6 +7,7 @@ import {now,required} from './store.mjs'
 import {diffLines} from './web/workspace.js'
 import {effectKey,prepareFeedback} from './ain-link.mjs'
 import {autoRuns} from './learning-run.mjs'
+import {networkLearning} from './learning-network.mjs'
 
 const labels={decision:'人工决定',accepted:'采纳提案',comment:'批注',revision:'文稿修订',check:'复验',ain:'信息网'}
 const fields=['problem','method','evidence','limit']
@@ -277,8 +278,9 @@ export function learning(dir,db,ain,options={}){
    const embedded=c.name==='localagent'&&existsSync(join(dir,'ain-local.enabled'))
    return digest([embedded?'builtin':c.url,c.name])
  }
- async function sync(project,importNew){
+ async function sync(project,importNew,only,connection){
    const config=await ain.call('status')
+   if(connection&&connection!==config.connection)throw Error('账号已变化，请重新核对。')
    const scope=config.connected?hubKey(config):null
    const snapshot=config.connected?await ain.call('snapshot',{connection:config.connection}):{}
    const inbox=new Map(plural(snapshot.inbox).map(x=>[x.id,x]))
@@ -308,6 +310,7 @@ export function learning(dir,db,ain,options={}){
    }
    if(importNew&&config.connected){
      for(const c of eligible.values()){
+       if(only&&c.id!==only)continue
        const stamp=digest([scope,c.id]),found=getByStamp(project,stamp)
        if(found){
          if(found.status==='stale'&&found.source.author===c.author&&same(c.lesson,found.lesson)){
@@ -424,9 +427,13 @@ export function learning(dir,db,ain,options={}){
    sameVersion.reported=now()
    return {row:present(project,put(project,current)),fresh:result.fresh}
  }
+ const network=networkLearning({ain,all,lookup,present,sync,hubKey,match,digest,proofOf,contextual})
  async function call(action,b={}){
    const project=required(b.project,100)
    db.read(project)
+   if(action==='networkDiscover')return network.discover(project,b)
+   if(action==='networkReceive')return network.receive(project,b)
+   if(action==='networkCandidates')return network.candidates(project,b)
    if(action==='recall')return {matches:recall(project,b.query,b)}
    if(action==='state'){
      const rows=all(project).sort((a,b)=>b.updated.localeCompare(a.updated))
@@ -446,6 +453,7 @@ export function learning(dir,db,ain,options={}){
    }
    if(['autoStatus','autoStop'].includes(action))return automatic.call(project,existing,action,b)
    matchRev(existing,b.rev)
+   if(action==='networkInspect')return network.checked(project,existing)
    if(existing.status==='stale')throw Error('方法已失效，请检查来源。')
    if(existing.auto?.state==='running')throw Error('自动对照执行中，请先等待或停止。')
    if(['autoOptions','autoPreview','autoStart'].includes(action))return automatic.call(project,existing,action,b)
@@ -491,5 +499,5 @@ export function learning(dir,db,ain,options={}){
    }
    throw Error('不支持的经验库操作。')
  }
- return {capture,recall,receipt,call,busy:automatic.busy,close(){automatic.close();store.close()}}
+ return {capture,recall,receipt,call,guardMethods:network.guardMethods,networkMethod:network.networkMethod,busy:automatic.busy,close(){automatic.close();store.close()}}
 }

@@ -27,14 +27,23 @@ export function agents(db){
    if(lease&&current(lease.grant)&&lease.expires>Date.now()&&lease.attempt===s.attempt)return lease
    leases.delete(s.id)
  }
- function reserve(scope,s,seconds){
+ function reserve(scope,s,seconds,continuation,recover){
    if(!scope)return {}
-   validate(!held(s),'本轮已由另一接单进程领取。')
+   const previous=held(s)
+   if(continuation!==undefined||recover!==undefined){
+     validate(typeof continuation==='string'&&/^[0-9a-f]{64}$/.test(continuation)&&
+       (recover===undefined||recover===true)&&seconds!==undefined,'恢复申请格式无效。')
+   }
+   // Recovery requires both the same grant and proof of the local journal.
+   // Rotating the lease invalidates any reply still in flight from the worker.
+   const proof=continuation&&key(continuation)
+   validate(!previous||recover===true&&previous.grant===scope&&previous.proof===proof,
+     '本轮已由另一接单进程领取。')
    if(seconds===undefined)return {}
    validate(current(scope)&&finite(seconds,28800),'只允许使用专属凭据限时领取。')
    prune()
    const lease=randomBytes(24).toString('hex')
-   leases.set(s.id,{grant:scope,lease,attempt:s.attempt,expires:Math.min(scope.expires,Date.now()+seconds*1000)})
+   leases.set(s.id,{grant:scope,lease,proof,attempt:s.attempt,expires:Math.min(scope.expires,Date.now()+seconds*1000)})
    return {lease}
  }
  function checkLease(scope,s,proof){

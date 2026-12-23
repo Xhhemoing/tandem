@@ -27,8 +27,8 @@ const root=fileURLToPath(new URL('.',import.meta.url))
 const viewable={'/':'index.html','/ui.js':'ui.js','/review.js':'review.js','/sheet.js':'sheet.js','/workspace.js':'workspace.js','/style.css':'style.css'}
 const mime={'/':'text/html','/ui.js':'text/javascript','/review.js':'text/javascript','/sheet.js':'text/javascript','/workspace.js':'text/javascript','/style.css':'text/css'}
 for(const file of ['teams.js','teams.css','ain-link.js','ain-link.css','t3-link.js','live.js','live.css',
- 'shared-app.js','shared-app.css','app-schema.js','beta.js','beta.css','crew.js','crew.css','guest-panel.js',
- 'learning.js','learning.css','extensions.js','extensions.css','manifest.js','duty.js','duty.css']){
+ 'shared-app.js','shared-app.css','app-schema.js','beta.js','beta.css','crew.js','crew.css','guest-panel.js','qrcode.js',
+ 'learning.js','learning.css','extensions.js','extensions.css','manifest.js','sdk.js','sdk-ui.js','sdk-demo.js','duty.js','duty.css']){
  viewable['/'+file]=file
  mime['/'+file]=file.endsWith('.css')?'text/css':'text/javascript'
 }
@@ -60,9 +60,11 @@ export async function createApp({dir=home,cwd=process.env.TANDEM_PROJECT||root,p
    const current={text:''}
    streams.set(stageId,current)
    try{
-     return await worker({...args,onPartial:text=>{
+     const answer=await worker({...args,onPartial:text=>{
        if(!signal.aborted&&streams.get(stageId)===current)current.text=String(text).slice(-24000)
      }})
+     if(j.crew?.methods?.some(m=>m.network))await guardJob(project,findJob(db.read(project),jobId))
+     return answer
    }finally{if(streams.get(stageId)===current)streams.delete(stageId)}
  }
  const queue=coordinator(db,{runEngine:streamWorker,runFramework:localRunner,cwd,onStop:(project,id)=>grants.release(project,id)})
@@ -79,11 +81,7 @@ export async function createApp({dir=home,cwd=process.env.TANDEM_PROJECT||root,p
     'external',...(await caps()).engines.filter(e=>e.available).map(e=>e.id)]})
  async function guardJob(project,j){
    if(j.duty||j.teamRef||j.teamRefs)await service.guard(project,j)
-   for(const method of j.crew?.methods||[]){
-     const item=await lessons.call('use',{project,id:method.id})
-     if(item.origin!=='local'||method.version!==item.version||item.proof.level!=='reproduced')
-       throw Error('组队引用的方法已变更或暂停，请重新组队。')
-   }
+   await lessons.guardMethods(project,j.crew?.methods||[])
  }
  // Recording local experience may fail without undoing a completed user action.
  function capture(k,event){
@@ -230,10 +228,15 @@ export async function createApp({dir=home,cwd=process.env.TANDEM_PROJECT||root,p
     }
     const methods=b.mode==='crew'&&b.crew?.verified===true?
       lessons.recall(k,required(b.goal,5000),{localOnly:true,verifiedOnly:true}).slice(0,2):[]
+    if(b.mode==='crew'&&b.crew?.network){
+      const network=await lessons.networkMethod(k,b.crew.network,required(b.goal,5000),route==='run')
+      methods.splice(1)
+      methods.push(network)
+    }
     function build(p){
       const request={...b,document:undefined}
       const material=[]
-      for(const m of methods)material.push({title:'已复现方法 · 第 '+m.version+' 版',text:m.text})
+      for(const m of methods)material.push({title:(m.origin==='ain'?'已核验的信息网方法 · 第 ':'已复现方法 · 第 ')+m.version+' 版',text:m.text})
       if(b.mode!=='framework'){
         if(b.docRef)material.push(documentMaterial(p,b.docRef.job,b.docRef.rev))
         if(b.sheetRef){
@@ -251,7 +254,7 @@ export async function createApp({dir=home,cwd=process.env.TANDEM_PROJECT||root,p
       const j=prepare(p,request,skill)
       if(j.crew){
         if(!crewEngines(j.crew).every(x=>x==='external'||c.engines.some(e=>e.id===x&&e.available)))throw Error('组队包含未检测到的执行者。')
-        j.crew.methods=methods.map(({id,version,title})=>({id,version,title}))
+        j.crew.methods=methods.map(({id,version,title,network})=>({id,version,title,...(network?{network}:{})}))
       }
       const refs=new Map()
       function add(ref){
@@ -358,7 +361,7 @@ export async function createApp({dir=home,cwd=process.env.TANDEM_PROJECT||root,p
       grants.finish(s)
       break
     }
-    return {prompt:s.prompt,...grants.reserve(scope,s,b.reserve)}
+    return {prompt:s.prompt,...grants.reserve(scope,s,b.reserve,b.continuation,b.recover)}
    }
    default:throw Error('请求不存在')
   }

@@ -52,6 +52,7 @@ function card(row){
   // Validate structure and origin separately from stricter local publication rules.
   verify(Object.keys(row.lesson).sort().join()===lessonKeys.join()&&Object.values(row.lesson).every(v=>typeof v==='string'&&[...v].length<=300))
   result.lesson=row.lesson
+  result[traceKey]={fingerprint,created:row.created}
   if(row.superseded_by)result.replaced=ident(row.superseded_by)
   if(row.supersedes)result.previous=ident(row.supersedes)
   if(row.delivery){
@@ -97,6 +98,60 @@ function compare(trials){
   return {counts,before:before.sort(byInput),after:after.sort(byInput)}
 }
 export const effectKey=Symbol('local AIN receipt')
+// Keep delivery IDs and the raw journal inside the desktop service.
+export const traceKey=Symbol('local AIN trace')
+function verifiedTrace(trace,item,viewer,receipt){
+  const {id,author,community}=item
+  const {fingerprint,delivery,source}=receipt
+  verify(trace?.id===id&&trace.author===author&&trace.fingerprint===fingerprint)
+  verify(Array.isArray(trace.events)&&trace.events.length>0&&trace.events.length<=20000)
+  let previous='',seq=0,published
+  const inbox=new Map(),observations=new Map(),removed=new Set(),latest=new Map()
+  for(const e of trace.events){
+    const {actor,kind,detail,timestamp,seal}=e
+    verify(e.method===id&&Number.isSafeInteger(e.seq)&&e.seq>seq&&typeof actor==='string'&&account.test(actor))
+    verify(Number.isSafeInteger(timestamp)&&timestamp>0&&timestamp<=Date.now()+300000&&e.previous===previous)
+    verify(seal===hashed([id,actor,kind,detail,timestamp,previous]))
+    if(!seq){
+      verify(kind==='publish'&&actor===author&&detail.source===source&&detail.fingerprint===fingerprint)
+      published=timestamp
+    }else if(kind==='receive'||kind==='relay'){
+      const recipient=detail.recipient
+      verify(typeof recipient==='string'&&account.test(recipient)&&recipient!==author&&!inbox.has(recipient))
+      verify(kind==='receive'?actor===recipient&&detail.sender===author:inbox.has(actor)&&inbox.get(actor)===detail.parent)
+      inbox.set(recipient,ident(detail.delivery))
+    }else if(kind==='effect'){
+      verify(inbox.has(actor)&&inbox.get(actor)===detail.delivery&&detail.fingerprint===fingerprint)
+      verify(digestPattern.test(detail.evidence)&&['replay','practice'].includes(detail.mode))
+      const counts={}
+      for(const k of ['fixed','held','broken','missed']){
+        verify(Number.isSafeInteger(detail[k])&&detail[k]>=0&&detail[k]<=10000)
+        counts[k]=detail[k]
+      }
+      verify(counts.held+counts.broken>0&&Object.values(counts).reduce((a,b)=>a+b,0)>=2)
+      const key=actor+'/'+detail.evidence
+      verify(!observations.has(key))
+      observations.set(key,{actor,counts,at:timestamp,mode:detail.mode,mark:detail.evidence})
+    }else if(kind==='invalidate'){
+      const key=actor+'/'+detail.evidence
+      verify(observations.has(key))
+      removed.add(key)
+    }else if(kind==='withdraw')throw Error('方法已经撤回，请重新同步。')
+    else verify(false)
+    previous=seal
+    seq=e.seq
+  }
+  verify(trace.head===previous&&inbox.get(viewer)===delivery)
+  // Rebuild the last unrevoked event per account, including fall-back to
+  // the preceding report when a reviewer withdrew their most recent one.
+  for(const [key,report] of observations)if(!removed.has(key))latest.set(report.actor,report)
+  const reports=Array.from(latest.values())
+  if(community){
+    verify(community.receivers===reports.length&&community.regressions===reports.filter(r=>r.counts.broken).length)
+    for(const k in community.counts)verify(community.counts[k]===reports.reduce((n,r)=>n+r.counts[k],0))
+  }
+  return {published,fingerprint,reports,prior:item.previous}
+}
 export function prepareFeedback(name,{delivery,source,fingerprint},trials){
   const {counts,before,after}=compare(trials)
   const evidence=hashed(['impact-v1',name,source,fingerprint,delivery,'replay',before,after])
@@ -190,6 +245,20 @@ export function ainLink(dir,env=process.env,lifetime){
     }
     if(c.name!==name)throw Error('账号已改变，请重新连接。')
     switch(action){
+      case 'verifySource':{
+        const id=ident(b.id),receipt=b[traceKey]
+        if(!receipt||receipt.reviewer!==name)throw Error('缺少当前账号的签收，请重新同步。')
+        const trace=await api(id+'/trace')
+        const raw=(await api('discover')).find(x=>x.id===id)
+        if(!raw||raw.policy!=='trial'||raw.superseded_by||raw.author===name||raw.fingerprint!==receipt.fingerprint)
+          throw Error('信息网方法已撤回、失效或已更新，请重新同步。')
+        const item=card(raw)
+        if(!item.received||raw.delivery!==receipt.delivery||raw.source!==receipt.source)
+          throw Error('签收已失效，请重新同步。')
+        if(raw.impact?.quarantined)throw Error('中心已暂停推荐这版方法。')
+        same()
+        return verifiedTrace(trace,item,name,receipt)
+      }
       case 'snapshot':{
         // v2 rc2 can move SQLite handles between worker threads on overlapping requests.
         const catalog=await api('discover'),inbox=await api('inbox'),updates=await api('updates/mine')

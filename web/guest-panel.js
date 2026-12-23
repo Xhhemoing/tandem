@@ -12,19 +12,24 @@ export function openGuest({task,local,call,refresh,reject}){
  d.innerHTML=`<div class="modalhead"><b>访客评审</b><button class="quiet" data-g="close">关闭</button></div>
  <p class="red" role="alert"></p>
  <div class="stack">
- <p class="hint">${local?'本机团队的链接只能在本机其他浏览器使用，服务退出后失效。跨设备请在独立 HTTPS 团队中心建组。':'请将链接私下发给一人。对方用浏览器打开即可，无需安装并肩。'}</p>
+ <p class="hint">${local?'同机链接可以随时撤回。要请手机或其他电脑上的同伴看稿，请选跨设备副本。':'在线链接可以随时撤回。对方用浏览器打开即可，无需安装并肩。'}</p>
  <section id="guestReady" hidden><label class="field">评审链接<input readonly autocomplete="off"></label>
+ <div id="guestQR" hidden></div>
  <div class="bar"><button data-g="copy" class="main">复制链接</button><button data-g="new" class="line">再邀请一人</button></div>
- <small>链接仅在此显示一次，访客填入署名并打开后即失效。请在关闭前复制。</small></section>
+ <small id="guestHow"></small></section>
  <details id="guestSetup"><summary>邀请一位访客 · ${proposal?'当前提案':'正式稿第 '+task.rev+' 版'}</summary>
  <form class="stack" autocomplete="off">
+ <label class="field">分享方式<select name="transport"><option value="live">${local?'同机':'在线'}链接 · 可撤回</option><option value="card">跨设备副本 · 扫码或发链接</option></select></label>
+ <p id="guestWarning" class="hint" hidden>链接含完整节选，任何持有者都能复制。手机从 GitHub Pages 加载阅读页，正文在浏览器解压。仅分享可转发的内容。到期或停收只能阻止回执，无法收回副本。</p>
  <p class="hint">访客只能看下方两项内容。请删掉不宜外发的文字。修改只影响此份评审稿。</p>
  <label class="field">分享标题<input name="title" maxlength="160" required></label>
  <label class="field">分享内容<textarea rows="5" name="excerpt" maxlength="60000" required></textarea></label>
  <div class="bar"><label class="field">允许 <select name="mode"><option value="comment">阅读并反馈一次</option><option value="read">只读</option></select></label>
  <label class="field">期限 <select name="hours"><option value="1">1 小时</option><option value="24" selected>24 小时</option><option value="168">7 天</option></select></label></div>
- <label class="row"><input name="confirm" type="checkbox">已核对分享内容、权限和期限</label>
+ <label class="row"><input name="confirm" type="checkbox"><span id="guestConfirm">已核对分享内容、权限和期限</span></label>
  <div><button class="main" disabled>生成链接</button></div></form></details>
+ <section id="guestInbox" hidden><label class="field">导入手机回执<textarea rows="2" autocomplete="off" maxlength="18004" placeholder="粘贴同伴发回的 TR1. 回执"></textarea></label>
+ <div class="bar"><button class="line" data-g="import">导入反馈</button><small>每份副本仅接收一次，署名由访客自填。</small></div></section>
  <div><div class="bar"><h3>访问与反馈</h3><span class="push"></span><button class="line" data-g="refresh">刷新反馈</button></div>
  <div id="guestList">正在读取…</div></div></div>`
  document.body.append(d)
@@ -32,27 +37,41 @@ export function openGuest({task,local,call,refresh,reject}){
  let entries=[],locked=false,currentId='',handing=false
  field('title').value=task.title
  field('excerpt').value=proposal?.text??task.body
+ const portable=()=>field('transport').value==='card'
+ function setMode(){
+   const card=portable()
+   $('#guestWarning').hidden=!card
+   field('mode').disabled=card
+   if(card)field('mode').value='comment'
+   $('#guestConfirm').textContent=card?'已核对节选和期限，接受副本无法撤回':'已核对分享内容、权限和期限'
+   field('confirm').checked=false
+   enable()
+ }
+ field('transport').onchange=setMode
  function enable(){
-   const long=field('excerpt').value.length>60000
+   const long=field('excerpt').value.length>(portable()?4000:60000)
    $('form button').disabled=locked||!field('confirm').checked||long
-   if(long)error.textContent='分享内容限六万字，请节选。'
+   if(long)error.textContent=portable()?'分享内容限四千字，建议只发一小段。':'分享内容限六万字，请节选。'
    else if(error.textContent.startsWith('分享内容限'))error.textContent=''
  }
  form.oninput=e=>{if(e.target!==field('confirm'))field('confirm').checked=false;enable()}
- const reset=()=>{currentId='';ready.hidden=true;$('#guestReady input').value='';field('confirm').checked=false;enable()}
+ const reset=()=>{currentId='';ready.hidden=true;$('#guestReady input').value='';$('#guestQR').replaceChildren();field('confirm').checked=false;enable()}
  async function update(initial=false){
    const {items}=await call('guestlist',{task:task.id})
    if(!d.open)return
    entries=items
+   $('#guestInbox').hidden=!items.some(r=>r.mode==='card'&&r.status==='sent')
    if(currentId&&!items.some(r=>r.id===currentId&&r.status==='sent')){reset();setup.hidden=false}
    if(initial)setup.open=!items.length
    list.innerHTML=items.map((r,i)=>{
      const active=['answered','opened','sent'].includes(r.status)
-     return '<section><div class="bar"><b>'+esc(r.display||r.title)+'</b><small>'+statuses[r.status]+' · '+(r.mode==='comment'?'可反馈':'只读')+'</small></div>'+
+     const card=r.mode==='card'
+     const status=card?({sent:'待回执',closed:'已停收'})[r.status]||statuses[r.status]:statuses[r.status]
+     return '<section><div class="bar"><b>'+esc(r.display||r.title)+'</b><small>'+status+' · '+(card?'跨设备副本':r.mode==='comment'?'可反馈':'只读')+'</small></div>'+
        '<small>'+esc(r.title)+' · '+time(r.expires)+' 截止'+(r.current?'':' · 旧稿')+'</small>'+
        (r.note?'<p><b>'+esc(decisions[r.decision])+'</b>　'+esc(r.note)+'</p>':'')+
        '<div class="bar">'+(proposal&&reject&&r.current&&r.note?'<button class="line" data-g="reject" data-index="'+i+'">带入退回意见</button>':'')+
-       (active?'<button class="quiet red" data-g="revoke" data-index="'+i+'">撤回访问</button>':'')+'</div></section>'
+       (active&&!(card&&r.note)?'<button class="quiet red" data-g="revoke" data-index="'+i+'">'+(card?'停止接收回执':'撤回访问')+'</button>':'')+'</div></section>'
    }).join('')||'<p class="hint">还没有邀请。反馈供任务管理者查看，不会自动采纳或退回。</p>'
  }
  async function run(fn){
@@ -64,10 +83,28 @@ export function openGuest({task,local,call,refresh,reject}){
  form.onsubmit=e=>{
    e.preventDefault()
    void run(async()=>{
-     const r=await call('guestinvite',{...ref,title:field('title').value,text:field('excerpt').value,
+     const card=portable()
+     const r=await call(card?'guestcard':'guestinvite',{...ref,portable:card,title:field('title').value,text:field('excerpt').value,
        hours:Number(field('hours').value),mode:field('mode').value,confirmed:field('confirm').checked})
      if(!d.open)return
      currentId=r.id;$('#guestReady input').value=r.url;ready.hidden=false;setup.open=false;setup.hidden=true
+     $('#guestHow').textContent=card?'请同伴扫码或打开链接。收到回执后在下方粘贴导入。链接含节选，无法收回。':'链接仅在此显示一次，访客填入署名并打开后即失效。请在关闭前复制。'
+     const qr=$('#guestQR')
+     qr.hidden=true
+     if(card||!local){
+      try{
+       const {default:qrcode}=await import('./qrcode.js')
+       if(!d.open)return
+       const code=qrcode(0,'M')
+       code.addData(r.url)
+       code.make()
+       const image=document.createElement('img')
+       image.alt='用手机扫码打开评审稿'
+       image.src=code.createDataURL(5)
+       qr.replaceChildren(image)
+       qr.hidden=false
+      }catch{$('#guestHow').textContent+=' 二维码未生成，请复制完整链接。'}
+     }
      $('#guestReady input').select();d.scrollTop=0
      await update()
    })
@@ -81,6 +118,12 @@ export function openGuest({task,local,call,refresh,reject}){
      if(action==='copy'){
        try{await navigator.clipboard.writeText($('#guestReady input').value);btn.textContent='已复制'}
        catch{$('#guestReady input').select();throw Error('请手动复制选中的链接。')}
+     }else if(action==='import'){
+       const input=$('#guestInbox textarea')
+       await call('guestimport',{task:task.id,receipt:input.value.trim()})
+       input.value=''
+       await update()
+       list.scrollIntoView({block:'nearest'})
      }else if(action==='refresh')await update()
      else if(action==='new'){reset();setup.hidden=false;setup.open=true;$('[data-g=copy]').textContent='复制链接'}
      else if(action==='revoke'){

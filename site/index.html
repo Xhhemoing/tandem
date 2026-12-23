@@ -15,16 +15,16 @@
  <script src="site.js" defer></script>
 </head>
 <body>
- <header><a class="brand" href="./"><img src="mark.svg" alt="" width="33" height="33">Tandem</a>
- <nav><a href="#demo">Demo</a><a href="#test">Benchmark</a><a href="https://github.com/Xhhemoing/tandem/blob/main/README.en.md">Docs</a><a href="https://github.com/Xhhemoing/tandem">GitHub ↗</a></nav></header>
+ <header><span class="brand"><img src="mark.svg" alt="" width="33" height="33">Tandem</span>
+ <nav><a href="#phone">Try it</a><a href="#test">Benchmark</a><a href="https://github.com/Xhhemoing/tandem/blob/main/README.en.md">Docs</a><a href="https://github.com/Xhhemoing/tandem">GitHub ↗</a></nav></header>
  <main>
   <section class="hero">
    <div class="lead">
-    <p class="label">LOCAL WORKSPACE &nbsp; / &nbsp; PUBLIC BETA 0.6</p>
+    <p class="label">LOCAL WORKSPACE &nbsp; / &nbsp; PUBLIC BETA 0.7</p>
     <h1>Agents draft.<br><em>You decide.</em></h1>
     <p class="intro">Give your agents a brief. Check their changes with a teammate, then test which corrections are worth keeping.</p>
-    <div class="actions"><a class="primary" href="https://github.com/Xhhemoing/tandem/releases/download/v0.6.0-beta.1/Tandem-Windows-x64.zip">Download for Windows</a><a class="watch" href="#demo">Watch the demo</a></div>
-    <p class="note">Windows x64 · Chinese interface · <a href="https://github.com/Xhhemoing/tandem/releases/tag/v0.6.0-beta.1">Source &amp; checksums</a></p>
+    <div class="actions"><a class="primary" href="https://github.com/Xhhemoing/tandem/releases/download/v0.7.0-beta.1/Tandem-Windows-x64.zip">Download for Windows</a><a class="watch" href="#demo">Watch the demo</a></div>
+    <p class="note">Windows x64 · Chinese interface · <a href="https://github.com/Xhhemoing/tandem/releases/tag/v0.7.0-beta.1">Source &amp; checksums</a></p>
    </div>
    <div class="stage">
     <div class="proof">
@@ -35,7 +35,7 @@
      <div class="choice"><button class="primary" id="accept">Accept revision</button><button id="return">Request changes</button></div>
      <div id="result" hidden><p id="outcome" role="status"></p><button id="reset">Try again</button></div>
     </div>
-    <span class="annotation">Interactive example · nothing is sent</span>
+    <span class="annotation">Interactive example · <a href="#phone">Invite a second reader ↓</a></span>
    </div>
   </section>
   <section id="demo">
@@ -46,24 +46,51 @@
     <a href="tandem-demo.mp4" download>Download the walkthrough ↓</a></div>
     <video controls playsinline preload="metadata" aria-label="Tandem review walkthrough with English captions" poster="team.png" src="tandem-demo.mp4"></video>
   </section>
+  <section id="phone">
+   <div class="story"><p class="label">02 &nbsp; / &nbsp; NO INSTALL</p><h2>Ask a second reader.</h2>
+    <p>Open the schedule in a new tab or send a copy to a phone. Try a reply, then paste its code here to see the handoff.</p>
+    <p class="note">Use fictional details. The link contains the sample text. Only this tab remembers your invitation. Reloading clears it.</p>
+    <a href="https://github.com/Xhhemoing/tandem/issues/new?template=try.yml">Share your test result on GitHub ↗</a>
+   </div>
+   <div class="proof">
+    <div class="proofHead"><span>Guest review</span><small>24 hours</small></div>
+    <p>Does a 17:30 finish leave enough time for breaks?</p>
+    <button id="prepare" class="primary">Create sample link</button>
+    <div id="invite" hidden>
+     <div class="choice"><a class="primary" id="reader" target="_blank" rel="noreferrer noopener">Open as guest ↗</a><button id="copyDemo">Copy link</button></div>
+     <label for="reply">Reply code</label><textarea rows="2" id="reply" autocomplete="off" maxlength="18004" placeholder="TR1.…"></textarea>
+     <button id="importDemo">Check reply</button>
+    </div>
+    <p id="demoStatus" role="status"></p>
+   </div>
+  </section>
   <section class="guides">
-   <div class="story"><p class="label">02 &nbsp; / &nbsp; FIRST RUN</p><h2>Start with a sample.</h2>
+   <div class="story"><p class="label">03 &nbsp; / &nbsp; FIRST RUN</p><h2>Start with a sample.</h2>
     <p>Extract the Windows archive. Open <code>Desktop.cmd</code> and select <strong lang="zh-CN">内测反馈 → 打开示例团队</strong>. Look for the same interview schedule you reviewed above.</p>
     <p>Use the sample without a model account. External models can receive selected material and charge for requests.</p>
     <a href="https://github.com/Xhhemoing/tandem/blob/main/README.en.md">English quickstart ↗</a></div>
    <div class="guideList">
-    <details open><summary>Invite a guest</summary><p>Share just the excerpt you approve through a one-use link. Local links work on the host computer. For other devices, use a separate team hub behind HTTPS. Keep the desktop port private.</p><a href="https://github.com/Xhhemoing/tandem/blob/main/docs/HUB.md">Hub setup ↗</a></details>
-    <details><summary>Run a team without an IDE</summary><p>Set up roles, issue separate credentials and run local workers in parallel. If a submission loses its receipt, inspect it before restarting.</p><a href="https://github.com/Xhhemoing/tandem/blob/main/docs/RUNTIME.md">Runtime guide ↗</a></details>
-    <details><summary>Build a tool for your project</summary><p>Define fields, conditions, buttons and changes that happen together. Preview an action before installation and pin a trusted tool to the sidebar. Plugins use a limited action language.</p><a href="https://github.com/Xhhemoing/tandem/blob/main/docs/EXTENSIONS.md">Plugin format ↗</a></details>
+    <details open><summary>Invite a guest</summary><p>Use a QR code for a short copy. Recipients can keep it. For live access that you can revoke, use a local guest link or a separate HTTPS hub. Keep the desktop port private.</p><a href="https://github.com/Xhhemoing/tandem/blob/main/README.en.md#ask-someone-to-review-one-excerpt">Review guide ↗</a></details>
+    <details><summary>Resume interrupted work</summary><p>Enable encrypted checkpoints for workers that report progress. Recover from the last confirmed step. When delivery is uncertain, inspect it before retrying.</p><a href="https://github.com/Xhhemoing/tandem/blob/main/docs/RUNTIME.md">Runtime guide ↗</a></details>
+    <details><summary>Build a tool for your project</summary><p>Ask an agent for a small app with lists, functions and saved state. Preview the behavior and approve a handoff to a second tool. Apps use a restricted language.</p><a href="https://github.com/Xhhemoing/tandem/blob/main/docs/SDK.md">Mini-app SDK ↗</a></details>
     <details><summary>Test a correction</summary><p>Lock your expected answers first. Review the prompts before starting paired runs with and without the method. Results are tied to a method version. A regression pauses its recommendation.</p><a href="https://github.com/Xhhemoing/tandem/blob/main/docs/LEARNING.md">How retesting works ↗</a></details>
    </div>
   </section>
   <section id="test">
-   <div class="story"><p class="label">03 &nbsp; / &nbsp; BENCHMARK</p><h2>Check the workflow.</h2><p>Run the same cases in an isolated project with Node.js 24 or later. Fixed inputs test how the software handles a handoff. They cannot measure model quality or predict time saved by your team.</p>
+   <div class="story"><p class="label">04 &nbsp; / &nbsp; BENCHMARK</p><h2>Check the workflow.</h2><p>Run the same cases in an isolated project with Node.js 24 or later. Fixed inputs test how the software handles a handoff. They cannot measure model quality or predict time saved by your team.</p>
    <a href="https://github.com/Xhhemoing/tandem/blob/main/docs/BENCHMARK.md">Method and limits ↗</a></div>
-   <div class="terminal"><span>Windows x64 · Node 24.18 · v0.6.0</span><h3>9 of 9 runs passed</h3>
+   <div class="terminal"><span>Windows x64 · Node 24.18 · v0.7.0</span><h3>9 of 9 runs passed</h3>
    <p>3 fixtures × 3 rounds · 0 model calls</p>
    <code>node --no-warnings benchmark.mjs --json --repetitions 3</code><a href="benchmark.json">Inspect the release run ↓</a></div>
+  </section>
+  <section id="comparison">
+   <div class="story"><p class="label">05 &nbsp; / &nbsp; SERVER TEST</p><h2>Two edits, one cell.</h2>
+    <p>Two editors read the same value. One sends 195 and the other sends 210. Which number stays?</p>
+    <a href="https://github.com/Xhhemoing/tandem/blob/main/docs/COMPARISON.md">Reproduce the comparison ↗</a></div>
+   <div class="guideList">
+    <details open><summary>Competing edits</summary><p>Tandem 0.7 kept 195 and refused the stale update. Pi Roam 1.10 HTML Widgets kept the last change, 210. Both kept edits to different fields.</p></details>
+    <details><summary>What this measures</summary><p>We ran both server components three times in a fixed order. A Tandem viewer could read the schedule. A Roam viewer could also interact with widget state by design. Both kept their data after reload. No models, timing contest or product ranking.</p><a href="comparison.json">Read the raw results ↓</a></details>
+   </div>
   </section>
  </main>
  <footer><span>Tandem &nbsp; / &nbsp; 并肩</span><a href="https://github.com/Xhhemoing/tandem/issues/new?template=beta.yml">Report an issue ↗</a></footer>

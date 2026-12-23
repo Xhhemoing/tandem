@@ -1,5 +1,13 @@
 .learning{width:min(95%,735px);font-size:14px}
 .learning .learn-view{min-width:0}
+.learning .learn-peer-query{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px}
+.learning .learn-peer-query input{min-width:0}
+.learning .learn-peer summary{cursor:pointer;font-weight:600;line-height:1.55;color:inherit}
+.learning .learn-peer summary:before{flex:none}
+.learning .learn-peer[open] summary{color:var(--green)}
+.learning .learn-peer .learn-text{margin-block:14px}
+.crew [data-network],.crew [data-network] .crewInfo{min-width:0;overflow-wrap:anywhere}
+.crew [data-network] .bar{flex-wrap:wrap;gap:6px}
 .learning .learn-view>.bar{gap:8px;flex-wrap:wrap}
 .learning .learn-feedback:not(:empty){margin:0 0 12px}
 .learning .learn-tabs{padding:7px 0;gap:3px;border-bottom:1px solid var(--line)}

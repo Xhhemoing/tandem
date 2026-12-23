@@ -1,7 +1,7 @@
 {
   "name": "tandem-local",
   "private": true,
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "并肩 · 与同伴和各自的 Agent 一起交付",
   "type": "module",
   "engines": {

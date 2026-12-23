@@ -1,0 +1,184 @@
+{
+  "fixture": "schedule-v1",
+  "repetitions": 3,
+  "providerCalls": 0,
+  "node": "v26.15.1",
+  "tandem": "0.7.0",
+  "roam": "1.10.0",
+  "results": [
+    {
+      "tandem": {
+        "distinctRows": {
+          "accepted": true,
+          "minutes": 150,
+          "secondValue": 40
+        },
+        "sameRowDistinctFields": {
+          "accepted": true,
+          "minutes": 180,
+          "secondValue": "Six interviews"
+        },
+        "sameField": {
+          "accepted": false,
+          "minutes": 195,
+          "secondValue": 195
+        },
+        "viewerEditedState": false,
+        "persisted": {
+          "notes": {
+            "title": "Notes",
+            "minutes": 40
+          },
+          "interviews": {
+            "title": "Six interviews",
+            "minutes": 195
+          }
+        }
+      },
+      "roam": {
+        "distinctRows": {
+          "accepted": true,
+          "minutes": 150,
+          "secondValue": 40
+        },
+        "sameRowDistinctFields": {
+          "accepted": true,
+          "minutes": 180,
+          "secondValue": "Six interviews"
+        },
+        "sameField": {
+          "accepted": true,
+          "minutes": 210,
+          "secondValue": 210
+        },
+        "viewerEditedState": true,
+        "persisted": {
+          "interviews": {
+            "title": "Six interviews",
+            "minutes": 210
+          },
+          "notes": {
+            "title": "Notes",
+            "minutes": 45
+          }
+        }
+      }
+    },
+    {
+      "tandem": {
+        "distinctRows": {
+          "accepted": true,
+          "minutes": 150,
+          "secondValue": 40
+        },
+        "sameRowDistinctFields": {
+          "accepted": true,
+          "minutes": 180,
+          "secondValue": "Six interviews"
+        },
+        "sameField": {
+          "accepted": false,
+          "minutes": 195,
+          "secondValue": 195
+        },
+        "viewerEditedState": false,
+        "persisted": {
+          "notes": {
+            "title": "Notes",
+            "minutes": 40
+          },
+          "interviews": {
+            "title": "Six interviews",
+            "minutes": 195
+          }
+        }
+      },
+      "roam": {
+        "distinctRows": {
+          "accepted": true,
+          "minutes": 150,
+          "secondValue": 40
+        },
+        "sameRowDistinctFields": {
+          "accepted": true,
+          "minutes": 180,
+          "secondValue": "Six interviews"
+        },
+        "sameField": {
+          "accepted": true,
+          "minutes": 210,
+          "secondValue": 210
+        },
+        "viewerEditedState": true,
+        "persisted": {
+          "interviews": {
+            "title": "Six interviews",
+            "minutes": 210
+          },
+          "notes": {
+            "title": "Notes",
+            "minutes": 45
+          }
+        }
+      }
+    },
+    {
+      "tandem": {
+        "distinctRows": {
+          "accepted": true,
+          "minutes": 150,
+          "secondValue": 40
+        },
+        "sameRowDistinctFields": {
+          "accepted": true,
+          "minutes": 180,
+          "secondValue": "Six interviews"
+        },
+        "sameField": {
+          "accepted": false,
+          "minutes": 195,
+          "secondValue": 195
+        },
+        "viewerEditedState": false,
+        "persisted": {
+          "notes": {
+            "title": "Notes",
+            "minutes": 40
+          },
+          "interviews": {
+            "title": "Six interviews",
+            "minutes": 195
+          }
+        }
+      },
+      "roam": {
+        "distinctRows": {
+          "accepted": true,
+          "minutes": 150,
+          "secondValue": 40
+        },
+        "sameRowDistinctFields": {
+          "accepted": true,
+          "minutes": 180,
+          "secondValue": "Six interviews"
+        },
+        "sameField": {
+          "accepted": true,
+          "minutes": 210,
+          "secondValue": 210
+        },
+        "viewerEditedState": true,
+        "persisted": {
+          "interviews": {
+            "title": "Six interviews",
+            "minutes": 210
+          },
+          "notes": {
+            "title": "Notes",
+            "minutes": 45
+          }
+        }
+      }
+    }
+  ]
+}

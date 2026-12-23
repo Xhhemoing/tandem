@@ -1,6 +1,7 @@
 // A one-use review link is not a team credential. All operations run inside
 // the hub transaction. No desktop or work database is opened by this module.
 import {createServer} from 'node:http'
+import {gzipSync} from 'node:zlib'
 import {readFileSync} from 'node:fs'
 import {randomBytes,randomUUID,createHash} from 'node:crypto'
 const hash=x=>createHash('sha256').update(x).digest('hex')
@@ -10,7 +11,7 @@ const invalid=()=>fail(400,'请核对内容、访问时限和分享范围。')
 const pending=t=>t.proposals.find(p=>p.status==='pending')?.id||''
 const matches=(r,t)=>t&&t.rev===r.base&&t.epoch===r.epoch&&pending(t)===r.proposal
 const flag=(r,t)=>r.closed?'closed':r.expires<=Date.now()?'expired':!matches(r,t)?'changed':r.note?'answered':r.display?'opened':'sent'
-export const guestActions=['guestinvite','guestclose','guestlist','guestclaim','guestread','guestreply']
+export const guestActions=['guestinvite','guestcard','guestimport','guestclose','guestlist','guestclaim','guestread','guestreply']
 export function reviews(db,{load,text,rights}){
  db.exec(`CREATE TABLE IF NOT EXISTS guest_reviews (
  id TEXT PRIMARY KEY,room TEXT NOT NULL REFERENCES rooms(id),task TEXT NOT NULL,issuer TEXT NOT NULL,
@@ -29,8 +30,8 @@ export function reviews(db,{load,text,rights}){
  const quota=db.prepare(`SELECT
    count(*) FILTER(WHERE note IS NULL AND task=?) AS awaitingTask,
    count(*) FILTER(WHERE note IS NULL) AS awaitingRoom,
-   count(*) FILTER(WHERE (note IS NOT NULL OR mode='comment') AND task=?) AS reservedTask,
-   count(*) FILTER(WHERE note IS NOT NULL OR mode='comment') AS reservedRoom
+   count(*) FILTER(WHERE (note IS NOT NULL OR mode IN ('comment','card')) AND task=?) AS reservedTask,
+   count(*) FILTER(WHERE note IS NOT NULL OR mode IN ('comment','card')) AS reservedRoom
    FROM guest_reviews WHERE room=?`)
  function admit(s,task,mode){
    const room=s.room.id
@@ -64,10 +65,33 @@ export function reviews(db,{load,text,rights}){
      if(!db.prepare("UPDATE guest_reviews SET digest=NULL,body='',closed=1 WHERE room=? AND task=? AND id=?").run(...keys,text(b.id,64)).changes)closed()
      return {ok:true}
    }
+   if(action==='guestimport'){
+     if(typeof b.receipt!=='string'||!/^TR1\.[A-Za-z0-9_-]{20,18000}$/.test(b.receipt))invalid()
+     let reply
+     try{reply=JSON.parse(new TextDecoder('utf8',{fatal:true}).decode(Buffer.from(b.receipt.slice(4),'base64url')))}catch{invalid()}
+     if(typeof reply?.code!=='string'||!/^[a-f0-9]{48}$/.test(reply.code)||!['ok','revise','unclear'].includes(reply.decision))invalid()
+     const row=lookup.get(hash('card:'+reply.code))
+     if(!row||row.mode!=='card'||row.room!==keys[0]||row.task!==task.id||row.issuer!==me.id||
+        row.closed||row.note||row.expires<=Date.now()||!matches(row,task))
+       fail(409,'回执已使用、已停收、已过期或稿件不匹配。请由原发起人在对应的任务导入。')
+     db.prepare('UPDATE guest_reviews SET digest=NULL,display=?,decision=?,note=?,answered=? WHERE id=?')
+       .run(text(reply.display,40),reply.decision,text(reply.note,2000,true),Date.now(),row.id)
+     return {ok:true}
+   }
    if(b.base!==task.rev||b.epoch!==task.epoch||(b.proposal??'')!==pending(task))fail(409,'任务有变更，请重新核对评审稿。')
    if(b.confirmed!==true||!['read','comment'].includes(b.mode)||![1,24,168].includes(b.hours))invalid()
    admit(s,task,b.mode)
    const id=randomUUID(),code=randomBytes(24).toString('hex'),created=Date.now(),expires=created+b.hours*3600000
+   if(action==='guestcard'){
+     if(b.portable!==true||b.mode!=='comment')invalid()
+     const title=text(b.title,160),body=text(b.text,4000,true)
+     const fragment=gzipSync(JSON.stringify({v:1,code,title,text:body,expires})).toString('base64url')
+     if(fragment.length>1800)fail(400,'内容压缩后仍超出手机链接容量，请缩短节选。')
+     // The recipient owns a copy. Only the reply capability can be withdrawn.
+     db.prepare(`INSERT INTO guest_reviews(id,room,task,issuer,base,epoch,proposal,mode,title,body,expires,created,digest)
+       VALUES(?,?,?,?,?,?,?,'card',?,'',?,?,?)`).run(id,...keys,me.id,task.rev,task.epoch,pending(task),title,expires,created,hash('card:'+code))
+     return {id,fragment,expires}
+   }
    db.prepare(`INSERT INTO guest_reviews(id,room,task,issuer,base,epoch,proposal,mode,title,body,expires,created,digest)
       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(id,...keys,me.id,task.rev,task.epoch,pending(task),b.mode,text(b.title,160),text(b.text,60000,true),expires,created,hash('invite:'+code))
    return {code,id,expires}
@@ -94,7 +118,7 @@ export function reviews(db,{load,text,rights}){
    db.prepare('UPDATE guest_reviews SET decision=?,note=?,answered=? WHERE id=?').run(b.decision,text(b.note,2000,true),Date.now(),r.id)
    return {ok:true}
  }
- const endLocalSession=()=>db.exec("UPDATE guest_reviews SET digest=NULL,body='',closed=1 WHERE digest IS NOT NULL OR body<>''")
+ const endLocalSession=()=>db.exec("UPDATE guest_reviews SET digest=NULL,body='',closed=1 WHERE mode<>'card' AND (digest IS NOT NULL OR body<>'')")
  return {manage,visit,stale,endLocalSession,revoke:(room,member)=>invalidate.run(room,member),count:(room,task)=>count.get(room,task).n}
 }
 

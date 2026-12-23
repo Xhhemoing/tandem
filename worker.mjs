@@ -3,6 +3,7 @@
 import {request} from 'node:http'
 import {setTimeout as sleep} from 'node:timers/promises'
 import {pathToFileURL} from 'node:url'
+import {createHash} from 'node:crypto'
 
 const usage='node worker.mjs (--stdio | --engine ollama|codex|pi|claude --approve-model) --limit N --seconds N [--wait] [--step ID]'
 const unknown='提交状态未知。请先在工作台核实结果，本进程不会重发。'
@@ -11,6 +12,8 @@ const check=(ok,message=usage)=>{if(!ok)throw new Problem(message)}
 function options(args){
  const address=process.env.TANDEM_WORKER_ADDRESS,token=process.env.TANDEM_WORKER_TOKEN
  const expect=process.env.TANDEM_WORKER_EXPECT
+ const continuation=process.env.TANDEM_WORKER_CONTINUATION
+ const recover=process.env.TANDEM_WORKER_RECOVER==='1'
  // runEngine starts children with process.env. Strip the grant and the
  // supervisor's selection before loading it, including Windows case variants.
  for(const name of Object.keys(process.env)){
@@ -45,7 +48,8 @@ function options(args){
  const expected=expect===undefined?null:JSON.parse(expect)
  if(expect!==undefined)check(expected&&[expected.project,expected.job,expected.step].every(x=>typeof x==='string'&&x.length)&&
    Number.isSafeInteger(expected.attempt)&&expected.attempt>0)
- return {address,token,expected,engine,step,wait:parsed.has('--wait'),limit:integer('--limit',20),seconds:integer('--seconds',28800)}
+ if(continuation!==undefined||recover)check(process.send&&expected&&/^[a-f0-9]{64}$/.test(continuation)&&(!recover||!engine))
+ return {address,token,expected,engine,step,continuation,recover,wait:parsed.has('--wait'),limit:integer('--limit',20),seconds:integer('--seconds',28800)}
 }
 
 // A new direct loopback connection for each request. No redirect, proxy,
@@ -54,7 +58,7 @@ export function pickup(address,token,route,body,session){
  session.throwIfAborted()
  const signal=AbortSignal.any([session,AbortSignal.timeout(10000)])
  return new Promise((resolve,reject)=>{
-  const fail=()=>reject(new Problem(route==='submit'?unknown:'本机接单服务未返回有效结果。'))
+  const fail=()=>reject(Object.assign(new Problem(route==='submit'?unknown:'本机接单服务未返回有效结果。'),{retryable:route==='inbox'}))
   const req=request(address+'/api/'+route,{method:'POST',agent:false,signal,
     headers:{'Content-Type':'application/json','X-Tandem':token}},res=>{
    const parts=[]
@@ -118,7 +122,25 @@ function stdio(channel,stop){
  })
 }
 
-async function main({address,token,expected,engine,step,wait,limit,seconds}){
+// A supervised worker never submits a result before the journal owner has
+// confirmed durable storage and, separately, authorized this specific send.
+function notifyOwner(message,signal){
+ signal.throwIfAborted()
+ return new Promise((resolve,reject)=>{
+  function finish(error,data){
+   process.off('message',reply)
+   signal.removeEventListener('abort',abort)
+   if(error)reject(error);else resolve(data)
+  }
+  const abort=()=>finish(signal.reason)
+  const reply=msg=>{if(msg?.ack===message.type)finish(null,msg)}
+  signal.addEventListener('abort',abort,{once:true})
+  process.on('message',reply)
+  process.send(message,e=>{if(e)finish(e)})
+ })
+}
+
+async function main({address,token,expected,engine,step,wait,limit,seconds,continuation,recover}){
  const post=(...args)=>pickup(address,token,...args)
  const channel=new AbortController(),{signal}=channel
  const stopped=new Problem('已停止。')
@@ -139,7 +161,7 @@ async function main({address,token,expected,engine,step,wait,limit,seconds}){
  let reason='limit'
  try{
   while(submitted<limit){
-   const {tasks}=await post('inbox',{},signal)
+   const {tasks}=recover?{tasks:[{...expected,role:'恢复'}]}:await post('inbox',{},signal)
    check(Array.isArray(tasks),'接单清单格式错误。')
    const row=tasks.find(r=>(!step||r?.step===step)&&
       (!expected||['project','job','step','attempt'].every(k=>r?.[k]===expected[k])))
@@ -154,9 +176,11 @@ async function main({address,token,expected,engine,step,wait,limit,seconds}){
    const id=JSON.stringify(ref)
    check(!seen.has(id),'同一轮次再次出现，请在工作台核实。')
    seen.add(id)
-   const {prompt,lease}=await post('take',{...ref,reserve:Math.max(1,Math.ceil((until-Date.now())/1000))},signal)
+   const {prompt,lease}=await post('take',{...ref,reserve:Math.max(1,Math.ceil((until-Date.now())/1000)),
+    continuation,recover:recover||undefined},signal)
    if(expected)check(typeof lease==='string'&&lease.length>0,'本机服务未确认占用本轮步骤。')
    check(typeof prompt==='string'&&prompt.trim()&&!prompt.includes(token),'任务内容无效。')
+   if(continuation)await notifyOwner({type:'claim',fingerprint:createHash('sha256').update(prompt).digest('hex')},signal)
    signal.throwIfAborted()
    let text
    if(engine){
@@ -167,6 +191,11 @@ async function main({address,token,expected,engine,step,wait,limit,seconds}){
    signal.throwIfAborted()
    check(typeof text==='string'&&text.trim()&&text.length<=180000&&text.isWellFormed()&&
      !text.includes('\0')&&!text.includes(token),'请返回 1 至 180000 字符的有效结果。')
+   if(continuation){
+    const receipt=await notifyOwner({type:'prepare',text},signal)
+    if(receipt.hold===true){reason='held';break}
+    check(receipt.submit===true)
+   }
    await post('submit',{...ref,lease,text},signal)
    submitted++
    emit({type:'submitted',step:ref.step,attempt:ref.attempt})

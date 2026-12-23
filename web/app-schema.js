@@ -86,6 +86,7 @@ export function availableActions(model,row,perm){
  if(!perm.edit||row.archived||!model.flow)return []
  return model.flow.steps.filter(s=>s.from===row.values[model.flow.field]&&(!s.manager||perm.manage))
 }
+export const independentCells=model=>!model.flow&&!model.fields.some(f=>f.when)
 export function recordValues(model,fields){
  requireValue(plain(fields)&&(!model.flow||!Object.hasOwn(fields,model.flow.field)),
   '流程状态仅可通过动作变更。')

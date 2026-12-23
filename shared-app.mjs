@@ -1,4 +1,4 @@
-import {availableActions,compatible,parseApp,recordValues} from './web/app-schema.js'
+import {availableActions,compatible,parseApp,recordValues,independentCells} from './web/app-schema.js'
 
 const fail=(status,message)=>{throw Object.assign(Error(message),{status})}
 const denied=()=>fail(403,'没有执行此应用操作的权限。')
@@ -26,7 +26,15 @@ export function sharedApps(db){
   if(!perm.edit||(['appinstall','apparchive'].includes(action)&&!perm.manage))denied()
   if(b.base!==task.rev||b.epoch!==task.epoch)stale()
   const {model,rows}=data
-  const changed=r=>{r.rev++;r.editor=actor;r.updated=new Date().toISOString()}
+  const changed=(r,cells)=>{
+   // Without per-cell history, every column was last written at the row revision.
+   const history=r.cells??Object.fromEntries(model?.fields.map(f=>[f.id,r.rev])||[])
+   r.rev++;r.editor=actor;r.updated=new Date().toISOString()
+   if(cells){
+    for(const key of cells)history[key]=r.rev
+    r.cells=history
+   }else delete r.cells
+  }
   if(action==='appinstall'){
    if(seq!==b.seq)stale()
    if(b.confirmed!==true)bad()
@@ -49,14 +57,21 @@ export function sharedApps(db){
     row={id:b.row,author:actor,rev:0,archived:false}
     rows.unshift(row)
    }
-   if(!row||row.rev!==b.rev)stale()
+   const cells=action==='appsave'?b.changes:undefined
+   if(!row)stale()
+   if(cells!==undefined){
+    if(!independentCells(model)||!Array.isArray(cells)||cells.length===0||cells.length>model.fields.length||
+       new Set(cells).size!==cells.length||cells.some(k=>!model.fields.some(f=>f.id===k)||!Object.hasOwn(b.values??{},k)))bad()
+    if(!Number.isSafeInteger(b.rev)||b.rev<1||b.rev>row.rev||cells.some(k=>(row.cells?.[k]??row.rev)>b.rev))stale()
+   }else if(row.rev!==b.rev)stale()
    if(action==='apparchive'){
     if(typeof b.archived!=='boolean'||b.archived===row.archived)bad()
     row.archived=b.archived
    }else{
     if(row.archived)stale()
     if(action==='appsave'){
-     row.values=parse(()=>recordValues(model,b.values))
+     const next=cells?{...row.values,...Object.fromEntries(cells.map(k=>[k,b.values[k]]))}:b.values
+     row.values=parse(()=>recordValues(model,next))
     }else if(action==='appaction'){
      const step=model.flow?.steps.find(x=>x.id===b.step)
      if(!step)bad()
@@ -65,7 +80,7 @@ export function sharedApps(db){
      row.values[model.flow.field]=step.to
     }else bad()
    }
-   changed(row)
+   changed(row,cells)
   }
   const encoded=JSON.stringify(data)
   if(Buffer.byteLength(encoded,'utf8')>1024*1024)fail(409,'应用超出 1 MiB，请精简记录。')

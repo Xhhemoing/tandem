@@ -44,6 +44,14 @@ ins{background:var(--plus);color:var(--accent);font-weight:600;text-decoration:n
 .choice{gap:9px}
 .proof button{font-size:14px;padding:11px 13px}
 .annotation{display:block;margin-top:25px;text-align:center}
+#phone .proof{border:1px solid var(--line)}
+#phone .proof p{margin:18px 0}
+#phone .proof p:empty{margin:0}
+#phone .choice{flex-wrap:wrap}
+#phone .primary{font-size:14px}
+#phone label{display:block;margin:22px 0 5px;font-size:14px;font-weight:600}
+#phone textarea{font:15px/1.4 monospace;color:var(--ink);background:var(--bg);border:1px solid var(--line);padding:10px;width:100%;margin-bottom:10px;resize:vertical;border-radius:6px;overflow-wrap:anywhere}
+#demoStatus{white-space:pre-wrap;color:var(--accent)}
 #result button{margin-top:11px}
 video{width:100%;border:1px solid var(--line);border-radius:10px;aspect-ratio:1280/816;background:#102e27;display:block;object-fit:contain}
 .story p:not(.label){margin:0 0 19px;max-width:430px}

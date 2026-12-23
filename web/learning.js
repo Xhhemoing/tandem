@@ -98,6 +98,61 @@ export function openLearning({call,ainCall,startLocal,onResult,onChange,query=''
    tab='all';phrase='';await refresh();onChange?.()
    tell('新增待审核 '+data.imported+' 条，停用旧版 '+data.stale+' 条。'+(data.skipped?'尚有 '+data.skipped+' 条未引入。请检查容量或再次同步。':''))
  }
+ async function discover(text){
+   const result=await call('networkDiscover',{query:text})
+   const search=node('input')
+   search.type='search';search.value=text;search.maxLength=5000
+   search.placeholder='输入关键词，留空查找全部方法'
+   search.setAttribute('aria-label','在本机匹配同伴方法')
+   const filter=button('查找',()=>discover(search.value.trim()))
+   search.onkeydown=e=>{if(e.key==='Enter')filter.click()}
+   const cards=result.items.map(item=>{
+     const c=item.community,exists=item.method&&item.status!=='stale'
+     const intro=node('summary','',item.lesson.problem)
+     const info=node('details','learn-source learn-peer',intro,
+       hint([item.author,item.fingerprint,item.published&&when(item.published)].filter(Boolean).join(' · ')),
+       labelText(item))
+     if(item.hits.length)info.append(hint('匹配词 · '+item.hits.join('、')))
+     if(c?.receivers)info.append(node('p',c.regressions||c.counts.missed?'red':'hint',
+       c.receivers+' 个账号的反馈 · '+counts(c.counts)))
+     else info.append(hint('还没有收到复验反馈。'))
+     if(exists)info.append(button('查看项目记录 · '+statusName[item.status],()=>refresh(item.method)))
+     else info.append(main(item.received?'加入项目候选':'签收并加入候选',async()=>{
+       const {row}=await call('networkReceive',{selection:item.selection,confirmed:true})
+       await refresh(row.id);onChange?.()
+       tell('已引入本项目。核对原文后再决定是否保留。')
+     }))
+     return info
+   })
+   if(cards.length)cards[0].open=true
+   show(bar(home(),node('strong','','同伴方法'),node('span','push'),button('打开信息网',()=>linkAIN(),'quiet')),
+     hint(result.account+' · '+result.hub+'。在本机按目标匹配，搜索词不会发给中心。'),
+     node('div','learn-peer-query',search,filter,button('查看全部',()=>discover(''),'quiet')),
+     hint('签收会在中心留下账号记录。反馈由各账号自报，保留前请核对证据和适用范围。'),
+     ...(cards.length?[hint('找到 '+result.total+' 条'+(result.total>30?'，仅显示前 30 条。':'')),...cards]:
+       [hint('没有匹配的同伴方法。试试更短的关键词，或查看全部。')]))
+ }
+ async function inspect(row){
+   const r=await call('networkInspect',ref(row))
+   const back=button('返回方法',()=>refresh(row.id),'quiet')
+   const head=bar(back,node('strong','','信息网来源'))
+   if(!r.fingerprint){show(head,node('p','red',r.reason),button('同步已签收',sync));return}
+   let index=0
+   const cards=r.reports.map(rep=>{
+     const title=rep.own?'当前账号':'其他账号 '+(++index)
+     const outcome=!rep.recent?'超出 30 天':rep.passed?'通过':'未通过'
+     return node('div','learn-history',
+       bar(node('strong','',title),node('small',rep.passed?'learn-ok':'hint',outcome),node('span','push'),hint(when(rep.at))),
+       node('p','',counts(rep.counts)),hint((rep.mode==='replay'?'同题对照':'实践记录')+' · 证据摘要 '+rep.evidence))
+   })
+   show(head,stack(node('strong','',r.lesson.problem),hint(r.author+' · '+r.hub),
+     hint((r.updated?'修订发布':'首次发布')+'于 '+when(r.published)+' · 内容指纹 '+r.fingerprint+' · 本机第 '+r.version+' 版')),
+     node('section','learn-proof',node('strong',r.eligible?'learn-ok':'','本次核对 · '+(r.eligible?'可选入组队':'暂不可选入组队')),
+       hint('近 30 天有 '+r.others+' 个其他账号报告通过。'+(r.basis==='local'?'本机也已完成两批同来源复验。':'')),
+       hint(r.eligible?'可在「自主组队」中查找并选用，有效至 '+when(r.expires)+'，每一步会再次核对。':r.reason)),
+     hint('按账号列出最新有效记录。核对了签收、内容指纹和中心事件链，无法确认账号是否由不同的人使用，也无法核实原始样本。'),
+     ...(cards.length?cards:[hint('还没有账号提交复验结果。')]),bar(button('重新核对',()=>inspect(row)),home()))
+ }
  function list(){
    const search=node('input')
    search.type='search';search.placeholder='搜索这份项目的经验';search.value=phrase
@@ -135,9 +190,9 @@ export function openLearning({call,ainCall,startLocal,onResult,onChange,query=''
      n.setAttribute('aria-pressed',String(tab===key));navigation.append(n)
    }
    draw()
-   const tools=bar(button('同步已签收',sync),button('打开信息网',()=>linkAIN(),'quiet'))
+   const tools=bar(button('发现同伴方法',()=>discover(phrase||query)),button('同步已签收',sync),button('打开信息网',()=>linkAIN(),'quiet'))
    show(hint('自动摘录本项目的采纳、批注和改稿。审核后可召回，也可打开方法，用「自动对照」检查是否有效。'),
-     search,navigation,results,tools,hint('同步会从当前信息网读取你的发布和签收记录，更新失效状态。不会上传项目内容。'))
+     search,tools,navigation,results,hint('同步会从当前信息网读取你的发布和签收记录，更新失效状态。不会上传项目内容。'))
    if(snapshot.rows.length>=snapshot.capacity)tell('经验库容量已满，请先停用不再需要的记录。',true)
  }
  const ref=row=>({id:row.id,rev:row.rev})
@@ -208,6 +263,7 @@ export function openLearning({call,ainCall,startLocal,onResult,onChange,query=''
      }))
    }
    if(['approved','paused'].includes(row.status)){
+     if(row.origin==='ain'&&row.feedback)controls.append(button('核对信息网来源',()=>inspect(row)))
      controls.append(button(row.status==='paused'?'重新审核':'编辑方法',()=>edit(row)))
      if(row.assertions.length>=2)controls.append(button('复验两份文本',()=>replay(row)))
      if(row.status==='approved'&&row.origin==='local')controls.append(button('预填分享草稿',async()=>{
