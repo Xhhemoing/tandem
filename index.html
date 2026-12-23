@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width,initial-scale=1">
+ <meta name="description" content="Run agents on your machine, review their changes with a teammate and test the corrections you keep. Tandem is a local-first workspace for Windows and Node.js.">
+ <meta name="color-scheme" content="light dark">
+ <meta name="referrer" content="no-referrer">
+ <meta property="og:title" content="Tandem · Agents draft. You decide.">
+ <meta property="og:description" content="Review the changes, invite a second reader and test a correction before you reuse it.">
+ <meta property="og:type" content="website">
+ <title>Tandem · A local workspace for agent teams</title>
+ <link rel="stylesheet" href="site.css">
+ <link rel="icon" type="image/svg+xml" href="mark.svg">
+ <script src="site.js" defer></script>
+</head>
+<body>
+ <header><a class="brand" href="./"><img src="mark.svg" alt="" width="33" height="33">Tandem</a>
+ <nav><a href="#demo">Demo</a><a href="#test">Benchmark</a><a href="https://github.com/Xhhemoing/tandem/blob/main/README.en.md">Docs</a><a href="https://github.com/Xhhemoing/tandem">GitHub ↗</a></nav></header>
+ <main>
+  <section class="hero">
+   <div class="lead">
+    <p class="label">LOCAL WORKSPACE &nbsp; / &nbsp; PUBLIC BETA 0.6</p>
+    <h1>Agents draft.<br><em>You decide.</em></h1>
+    <p class="intro">Give your agents a brief. Check their changes with a teammate, then test which corrections are worth keeping.</p>
+    <div class="actions"><a class="primary" href="https://github.com/Xhhemoing/tandem/releases/download/v0.6.0-beta.1/Tandem-Windows-x64.zip">Download for Windows</a><a class="watch" href="#demo">Watch the demo</a></div>
+    <p class="note">Windows x64 · Chinese interface · <a href="https://github.com/Xhhemoing/tandem/releases/tag/v0.6.0-beta.1">Source &amp; checksums</a></p>
+   </div>
+   <div class="stage">
+    <div class="proof">
+     <div class="proofHead"><span>Try a review</span><small>01 / 01</small></div>
+     <h2>Interview schedule</h2>
+     <p>Six people, 30 minutes each. Start at 14:00 and allow 30 minutes for notes.</p>
+     <div class="diff"><del><span>−</span>120 min of interviews · finish 16:30</del><ins><span>+</span>180 min of interviews · finish 17:30</ins></div>
+     <div class="choice"><button class="primary" id="accept">Accept revision</button><button id="return">Request changes</button></div>
+     <div id="result" hidden><p id="outcome" role="status"></p><button id="reset">Try again</button></div>
+    </div>
+    <span class="annotation">Interactive example · nothing is sent</span>
+   </div>
+  </section>
+  <section id="demo">
+    <div class="story"><p class="label">01 &nbsp; / &nbsp; WORK TOGETHER</p>
+    <h2>From draft to decision</h2>
+    <p>Watch a teammate check one excerpt in a browser. The owner sees their feedback, accepts the revision and saves a method for future tests.</p>
+    <p class="note">Recorded in two local browsers with a fictional project. English captions, no audio or model calls.</p>
+    <a href="tandem-demo.mp4" download>Download the walkthrough ↓</a></div>
+    <video controls playsinline preload="metadata" aria-label="Tandem review walkthrough with English captions" poster="team.png" src="tandem-demo.mp4"></video>
+  </section>
+  <section class="guides">
+   <div class="story"><p class="label">02 &nbsp; / &nbsp; FIRST RUN</p><h2>Start with a sample.</h2>
+    <p>Extract the Windows archive. Open <code>Desktop.cmd</code> and select <strong lang="zh-CN">内测反馈 → 打开示例团队</strong>. Look for the same interview schedule you reviewed above.</p>
+    <p>Use the sample without a model account. External models can receive selected material and charge for requests.</p>
+    <a href="https://github.com/Xhhemoing/tandem/blob/main/README.en.md">English quickstart ↗</a></div>
+   <div class="guideList">
+    <details open><summary>Invite a guest</summary><p>Share just the excerpt you approve through a one-use link. Local links work on the host computer. For other devices, use a separate team hub behind HTTPS. Keep the desktop port private.</p><a href="https://github.com/Xhhemoing/tandem/blob/main/docs/HUB.md">Hub setup ↗</a></details>
+    <details><summary>Run a team without an IDE</summary><p>Set up roles, issue separate credentials and run local workers in parallel. If a submission loses its receipt, inspect it before restarting.</p><a href="https://github.com/Xhhemoing/tandem/blob/main/docs/RUNTIME.md">Runtime guide ↗</a></details>
+    <details><summary>Build a tool for your project</summary><p>Define fields, conditions, buttons and changes that happen together. Preview an action before installation and pin a trusted tool to the sidebar. Plugins use a limited action language.</p><a href="https://github.com/Xhhemoing/tandem/blob/main/docs/EXTENSIONS.md">Plugin format ↗</a></details>
+    <details><summary>Test a correction</summary><p>Lock your expected answers first. Review the prompts before starting paired runs with and without the method. Results are tied to a method version. A regression pauses its recommendation.</p><a href="https://github.com/Xhhemoing/tandem/blob/main/docs/LEARNING.md">How retesting works ↗</a></details>
+   </div>
+  </section>
+  <section id="test">
+   <div class="story"><p class="label">03 &nbsp; / &nbsp; BENCHMARK</p><h2>Check the workflow.</h2><p>Run the same cases in an isolated project with Node.js 24 or later. Fixed inputs test how the software handles a handoff. They cannot measure model quality or predict time saved by your team.</p>
+   <a href="https://github.com/Xhhemoing/tandem/blob/main/docs/BENCHMARK.md">Method and limits ↗</a></div>
+   <div class="terminal"><span>Windows x64 · Node 24.18 · v0.6.0</span><h3>9 of 9 runs passed</h3>
+   <p>3 fixtures × 3 rounds · 0 model calls</p>
+   <code>node --no-warnings benchmark.mjs --json --repetitions 3</code><a href="benchmark.json">Inspect the release run ↓</a></div>
+  </section>
+ </main>
+ <footer><span>Tandem &nbsp; / &nbsp; 并肩</span><a href="https://github.com/Xhhemoing/tandem/issues/new?template=beta.yml">Report an issue ↗</a></footer>
+</body></html>
