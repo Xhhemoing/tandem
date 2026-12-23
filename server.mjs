@@ -27,7 +27,7 @@ const root=fileURLToPath(new URL('.',import.meta.url))
 const viewable={'/':'index.html','/ui.js':'ui.js','/review.js':'review.js','/sheet.js':'sheet.js','/workspace.js':'workspace.js','/style.css':'style.css'}
 const mime={'/':'text/html','/ui.js':'text/javascript','/review.js':'text/javascript','/sheet.js':'text/javascript','/workspace.js':'text/javascript','/style.css':'text/css'}
 for(const file of ['teams.js','teams.css','ain-link.js','ain-link.css','t3-link.js','live.js','live.css',
- 'shared-app.js','shared-app.css','app-schema.js','beta.js','beta.css','crew.js','crew.css',
+ 'shared-app.js','shared-app.css','app-schema.js','beta.js','beta.css','crew.js','crew.css','guest-panel.js',
  'learning.js','learning.css','extensions.js','extensions.css','manifest.js','duty.js','duty.css']){
  viewable['/'+file]=file
  mime['/'+file]=file.endsWith('.css')?'text/css':'text/javascript'
@@ -69,7 +69,7 @@ export async function createApp({dir=home,cwd=process.env.TANDEM_PROJECT||root,p
  const key=randomBytes(24).toString('hex'), pickup=randomBytes(24).toString('hex')
  let address='',authority='',catalog
  const team=collaboration(dir,db,()=>address),ain=localNetwork(dir,ainLink(dir)),t3=t3Link(dir)
- const lessons=learning(dir,db,ain),plugins=extensions(dir,db),grants=agents(db)
+ const lessons=learning(dir,db,ain,{worker,engineCatalog}),plugins=extensions(dir,db),grants=agents(db)
  const trial=beta(dir,db)
  function sample(project,kind){
    trial.markSample(project,kind)
@@ -172,7 +172,7 @@ export async function createApp({dir=home,cwd=process.env.TANDEM_PROJECT||root,p
      return {projects:db.list(),live}
    }
    case 'quit':{
-     if(db.list().some(row=>db.read(row.id).jobs.some(j=>j.state==='running')))throw Error('请先停止正在执行的任务。')
+     if(lessons.busy?.()||db.list().some(row=>db.read(row.id).jobs.some(j=>j.state==='running')))throw Error('请先停止正在执行的任务。')
      setTimeout(close,180)
      break
    }

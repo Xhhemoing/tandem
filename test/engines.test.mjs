@@ -8,7 +8,7 @@ import { discoverEngines, runEngine } from '../engines.mjs';
 // Exercise the real process boundary with local fixtures only. Never run a user's CLIs.
 async function fixture(t) {
   const dir = await mkdtemp(join(tmpdir(), 'tandem test & 中文-'));
-  const keys = ['PATH', 'HOME', 'USERPROFILE', 'TANDEM_OLLAMA_MODEL'];
+  const keys = ['PATH', 'HOME', 'USERPROFILE', 'TANDEM_OLLAMA_MODEL', 'TANDEM_HUB_ADMIN', 'Tandem_Worker_Token'];
   const original = keys.map(k => process.env[k]);
   t.after(async () => {
     keys.forEach((k, i) => {
@@ -32,6 +32,7 @@ async function packageBin(root, id, name) {
     'let input = ""; process.stdin.setEncoding("utf8");',
     'for await (const s of process.stdin) input += s;',
     'const args = process.argv.slice(2);',
+    'if(input==="environment"){console.log(JSON.stringify(Object.keys(process.env).filter(k=>/^tandem_/i.test(k))));process.exit(0)}',
     'const result = JSON.stringify({ args, input, cwd: process.cwd() });',
     'if (input === "fail") { console.error("401 private-value"); process.exit(1); }',
     'if (input === "empty") process.exit(0);',
@@ -43,6 +44,14 @@ async function packageBin(root, id, name) {
     '} else console.log(result);',
   ].join('\n'));
 }
+
+test('desktop models do not inherit hub admin, role grants or Tandem settings',async t=>{
+  const root=await fixture(t);
+  await packageBin(root,'pi','@earendil-works/pi-coding-agent');
+  process.env.TANDEM_HUB_ADMIN='test-only';
+  process.env.Tandem_Worker_Token='test-only';
+  assert.deepEqual(JSON.parse(await runEngine({engine:'pi',prompt:'environment'})),[]);
+});
 
 test('discovery checks binaries and local catalogue only, never a .cmd shell shim', async t => {
   const root = await fixture(t);

@@ -2,20 +2,20 @@
 // configuration are deliberately outside this process's protocol.
 import {request} from 'node:http'
 import {setTimeout as sleep} from 'node:timers/promises'
+import {pathToFileURL} from 'node:url'
 
 const usage='node worker.mjs (--stdio | --engine ollama|codex|pi|claude --approve-model) --limit N --seconds N [--wait] [--step ID]'
 const unknown='提交状态未知。请先在工作台核实结果，本进程不会重发。'
 class Problem extends Error{}
 const check=(ok,message=usage)=>{if(!ok)throw new Problem(message)}
-const address=process.env.TANDEM_WORKER_ADDRESS
-const token=process.env.TANDEM_WORKER_TOKEN
-// runEngine starts children with process.env. Remove host configuration before
-// even importing it, including differently-cased names on Windows.
-for(const name of Object.keys(process.env)){
- if(/^TANDEM_(?:WORKER_|HOME$)/i.test(name))delete process.env[name]
-}
-
 function options(args){
+ const address=process.env.TANDEM_WORKER_ADDRESS,token=process.env.TANDEM_WORKER_TOKEN
+ const expect=process.env.TANDEM_WORKER_EXPECT
+ // runEngine starts children with process.env. Strip the grant and the
+ // supervisor's selection before loading it, including Windows case variants.
+ for(const name of Object.keys(process.env)){
+  if(/^TANDEM_(?!OLLAMA_MODEL$)/i.test(name))delete process.env[name]
+ }
  const flags=new Set(['--stdio','--wait','--approve-model'])
  const params=new Set(['--limit','--seconds','--engine','--step'])
  const parsed=new Map()
@@ -42,12 +42,15 @@ function options(args){
  check(step===undefined||/^[\w-]{1,128}$/.test(step))
  check(/^http:\/\/127\.0\.0\.1:[1-9]\d{0,4}$/.test(address)&&Number(address.split(':').at(-1))<=65535&&
        /^[a-f0-9]{64}$/.test(token),'请同时设置本机 TANDEM_WORKER_ADDRESS 与专属 TANDEM_WORKER_TOKEN。')
- return {engine,step,wait:parsed.has('--wait'),limit:integer('--limit',20),seconds:integer('--seconds',28800)}
+ const expected=expect===undefined?null:JSON.parse(expect)
+ if(expect!==undefined)check(expected&&[expected.project,expected.job,expected.step].every(x=>typeof x==='string'&&x.length)&&
+   Number.isSafeInteger(expected.attempt)&&expected.attempt>0)
+ return {address,token,expected,engine,step,wait:parsed.has('--wait'),limit:integer('--limit',20),seconds:integer('--seconds',28800)}
 }
 
 // A new direct loopback connection for each request. No redirect, proxy,
 // application-level retry, or copying of server error text into logs.
-function post(route,body,session){
+export function pickup(address,token,route,body,session){
  session.throwIfAborted()
  const signal=AbortSignal.any([session,AbortSignal.timeout(10000)])
  return new Promise((resolve,reject)=>{
@@ -115,7 +118,8 @@ function stdio(channel,stop){
  })
 }
 
-async function main({engine,step,wait,limit,seconds}){
+async function main({address,token,expected,engine,step,wait,limit,seconds}){
+ const post=(...args)=>pickup(address,token,...args)
  const channel=new AbortController(),{signal}=channel
  const stopped=new Problem('已停止。')
  const stop=()=>channel.abort(stopped)
@@ -125,6 +129,11 @@ async function main({engine,step,wait,limit,seconds}){
  let submitted=0
  process.once('SIGINT',stop)
  process.once('SIGTERM',stop)
+ if(process.send){
+  process.once('disconnect',stop)
+  process.on('message',m=>{if(m==='stop')stop()})
+  if(!process.connected)stop()
+ }
  process.stdout.on('error',stop)
  const ask=engine?null:stdio(channel,stop)
  let reason='limit'
@@ -132,7 +141,8 @@ async function main({engine,step,wait,limit,seconds}){
   while(submitted<limit){
    const {tasks}=await post('inbox',{},signal)
    check(Array.isArray(tasks),'接单清单格式错误。')
-   const row=tasks.find(r=>!step||r?.step===step)
+   const row=tasks.find(r=>(!step||r?.step===step)&&
+      (!expected||['project','job','step','attempt'].every(k=>r?.[k]===expected[k])))
    if(!row){
     if(!wait){reason='idle';break}
     await sleep(1500,undefined,{signal})
@@ -145,6 +155,7 @@ async function main({engine,step,wait,limit,seconds}){
    check(!seen.has(id),'同一轮次再次出现，请在工作台核实。')
    seen.add(id)
    const {prompt,lease}=await post('take',{...ref,reserve:Math.max(1,Math.ceil((until-Date.now())/1000))},signal)
+   if(expected)check(typeof lease==='string'&&lease.length>0,'本机服务未确认占用本轮步骤。')
    check(typeof prompt==='string'&&prompt.trim()&&!prompt.includes(token),'任务内容无效。')
    signal.throwIfAborted()
    let text
@@ -172,11 +183,13 @@ async function main({engine,step,wait,limit,seconds}){
  }
  emit({type:'done',reason,submitted})
 }
-try{
+if(import.meta.main??(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url))try{
  const args=process.argv.slice(2)
  if(args.length===1&&args[0]==='--help')console.log(usage)
  else await main(options(args))
 }catch(e){
  process.exitCode=1
  console.error(e instanceof Problem?e.message:'工作进程异常退出，请在工作台核对记录。')
+}finally{
+ if(process.connected)process.disconnect()
 }

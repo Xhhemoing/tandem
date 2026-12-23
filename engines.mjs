@@ -261,7 +261,9 @@ function execute(cli, args, label, cwd, prompt, signal, stream) {
   signal.throwIfAborted();
   return new Promise((resolveResult, reject) => {
     const env = { ...process.env, NO_COLOR: '1' };
-    delete env.NODE_OPTIONS;
+    for (const key of Object.keys(env)) {
+      if (/^(?:TANDEM_|NODE_OPTIONS$)/i.test(key)) delete env[key];
+    }
     const child = spawn(cli.bin, [...cli.args, ...args], {
       cwd, env, detached: !windows, windowsHide: true, shell: false, stdio: 'pipe',
     });

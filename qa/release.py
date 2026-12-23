@@ -13,7 +13,10 @@ for sub,patterns in [('web',['*.html','*.css','*.js']),('local-ain',['*.py','*.p
         base.extend((root/sub).glob(pattern))
 base.extend(root / 'docs' / name for name in ['AGENT.md','T3.md','HUB.md','AIN.md','DUTY.md','LEARNING.md','EXTENSIONS.md','workshop.json','first-run.json','first-review.html'])
 base.extend(root / 'docs' / name for name in ['CREW.md','WORKER.md','APPS.md','BETA.md','images/team.png','images/shared-app.png'])
+base.append(root/'README.en.md')
+base.extend(root/'docs'/name for name in ['BENCHMARK.md','RUNTIME.md'])
 tests = list((root/'test').glob('*.test.mjs')) + list((root/'qa').glob('*.py'))
+tests.extend(root/'site'/name for name in ['index.html','site.css','site.js','mark.svg','team.png','tandem-demo.mp4','benchmark.json','.nojekyll'])
 tests.extend([root/'.gitignore',root/'.github'/'ISSUE_TEMPLATE'/'beta.yml'])
 assert (ain/'ain-host.exe').is_file() and (ain/'licenses').is_dir() and (ain/'_internal').is_dir()
 assert (node/'node.exe').is_file() and (node/'LICENSE.txt').is_file()
@@ -45,7 +48,7 @@ for portable in [False,True]:
 with TemporaryDirectory(dir=out) as tmp:
     archive=Path(tmp)/'Tandem-Worker.zip'
     with ZipFile(archive,'w',ZIP_DEFLATED,compresslevel=6) as z:
-        for f in ['worker.mjs','engines.mjs','docs/WORKER.md']:
+        for f in ['worker.mjs','engines.mjs','runtime.mjs','docs/WORKER.md','docs/RUNTIME.md']:
             add(z,root/f,Path('Tandem-Worker')/f)
     with ZipFile(archive) as z:
         assert z.testzip() is None

@@ -2,7 +2,17 @@
 
 把一项任务交给几位 Agent 分头完成，在同一份文稿里和同伴审阅、返修、采纳。每个人保管自己的模型账号和项目资料。桌面工作台在本机运行，支持独立接单进程。
 
-**0.5.0 公开内测**　[下载 Windows x64 便携包](https://github.com/Xhhemoing/tandem/releases/download/v0.5.0-beta.1/Tandem-Windows-x64.zip) · [源码、校验值和发布说明](https://github.com/Xhhemoing/tandem/releases/tag/v0.5.0-beta.1) · [反馈问题](https://github.com/Xhhemoing/tandem/issues/new?template=beta.yml)
+**0.6.0 公开内测**　[下载 Windows x64 便携包](https://github.com/Xhhemoing/tandem/releases/download/v0.6.0-beta.1/Tandem-Windows-x64.zip) · [源码与校验值](https://github.com/Xhhemoing/tandem/releases/tag/v0.6.0-beta.1) · [English](README.en.md) · [在线体验与实录](https://xhhemoing.github.io/tandem/) · [反馈问题](https://github.com/Xhhemoing/tandem/issues/new?template=beta.yml)
+
+## 从一次纠错开始
+
+六场访谈，每场半小时。初稿只算了两小时。打开示例，看团队怎样发现两场遗漏，让外部审阅者核实时间，再把改法留给下一次任务。也可以直接[下载 26 秒英文字幕实录](https://xhhemoing.github.io/tandem/tandem-demo.mp4)。
+
+- **[访客评审](docs/HUB.md)**。发出一次性链接，只分享选定标题和正文。访客可在浏览器提交反馈。内置链接限同机，在其他设备使用需部署独立 HTTPS 团队中心。
+- **[会执行动作的插件](docs/EXTENSIONS.md)**。打开「项目插件 → 预览审稿台」，试试收录和退修。把多项修改合并成一个可撤销的动作，固定到侧栏。带入草稿前需单独授权。
+- **[多角色运行时](docs/RUNTIME.md)**。独立于 IDE 并行接单，可暂停、换执行入口并核对交付状态。重启后，回执不明的步骤保留待核实状态。
+- **[自动对照](docs/LEARNING.md)**。锁定 2 至 8 个样本和期望结果，预览并确认后让选定执行者分别尝试带方法和不带方法的任务。每批启动 4 至 16 次执行，可能收费。
+- **[离线工作流基准](docs/BENCHMARK.md)**。运行 `npm run benchmark` 检查返修、审批与经验退步暂停。使用固定输入，不调用模型。[查看发布时的原始结果](https://xhhemoing.github.io/tandem/benchmark.json)
 
 ## 第一次使用
 
@@ -25,7 +35,7 @@
 
 ![采购核对应用按筛选结果合计数量和金额，支持送审](docs/images/shared-app.png)
 
-升级前请先退出本机服务并备份整个数据目录。若使用独立项目中心，请同时升级中心和客户端。旧任务保留原可见范围，早期没有可见范围设置的任务对全员可见，自动接单默认关闭。
+升级前请先退出本机服务并备份整个数据目录。若使用独立项目中心，请同时升级中心和客户端，并按[部署说明](docs/HUB.md)转发访客路由。旧任务保留原可见范围，早期没有可见范围设置的任务对全员可见，自动接单默认关闭。
 
 ## 用一次修改跑通全流程
 

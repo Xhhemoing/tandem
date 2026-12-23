@@ -1,7 +1,7 @@
 {
   "name": "tandem-local",
   "private": true,
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "并肩 · 与同伴和各自的 Agent 一起交付",
   "type": "module",
   "engines": {
@@ -9,6 +9,7 @@
   },
   "scripts": {
     "start": "node --no-warnings server.mjs --open",
-    "test": "node --no-warnings --test"
+    "test": "node --no-warnings --test --test-concurrency=3",
+    "benchmark": "node --no-warnings benchmark.mjs --json"
   }
 }

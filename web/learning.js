@@ -4,7 +4,7 @@ const sourceTypes={decision:'人工决定',accepted:'提案采纳',comment:'批�
 const statusName={pending:'待审核',approved:'已保留',paused:'暂停召回',dismissed:'已忽略',stale:'已失效'}
 const modeName={line:'整行匹配',contains:'必须包含',excludes:'不能包含'}
 const outcomes={fixed:'修正',broken:'退步',held:'保留',missed:'未解决'}
-const levels={reviewed:'仅人工审核',text:'仅文本对照',paired:'一批通过',reproduced:'两批以上复现',warning:'有退步记录',mixed:'有未解决样本'}
+const levels={reviewed:'仅人工审核',text:'仅文本对照',paired:'一批通过',reproduced:'两批以上复现',warning:'有退步记录',mixed:'有未解决样本',inconclusive:'缺少有效对照',split:'需同来源复验'}
 const evidenceName=row=>levels[row.proof.level]
 const linked={crew:'自主组队',dialog:'带入对话',duty:'自动接单'}
 const counts=c=>Object.entries(outcomes).map(([k,label])=>label+' '+c[k]).join(' · ')
@@ -120,7 +120,7 @@ export function openLearning({call,ainCall,startLocal,onResult,onChange,query=''
        n.append(status,node('strong','',row.lesson.problem),hint(row.lesson.method))
        if(['approved','paused'].includes(row.status)){
          n.append(node('small',row.proof.level==='reproduced'?'learn-ok':'hint',
-           '第 '+row.version+' 版 · '+evidenceName(row)+(row.lock?' · 有未完成的复验':'')))
+           '第 '+row.version+' 版 · '+evidenceName(row)+(row.lock?' · 有未完成的复验':row.auto?.state==='running'?' · 自动对照中':'')))
        }
        if(row.community?.regressions)n.append(node('small','red',' · 中心有退步反馈'))
        if(reason)n.append(node('small','learn-match','与当前目标相关 · '+reason.join('、')))
@@ -136,7 +136,7 @@ export function openLearning({call,ainCall,startLocal,onResult,onChange,query=''
    }
    draw()
    const tools=bar(button('同步已签收',sync),button('打开信息网',()=>linkAIN(),'quiet'))
-   show(hint('自动摘录本项目的采纳、批注和改稿。你审核后才可召回，关键词相近不代表方法有效。'),
+   show(hint('自动摘录本项目的采纳、批注和改稿。审核后可召回，也可打开方法，用「自动对照」检查是否有效。'),
      search,navigation,results,tools,hint('同步会从当前信息网读取你的发布和签收记录，更新失效状态。不会上传项目内容。'))
    if(snapshot.rows.length>=snapshot.capacity)tell('经验库容量已满，请先停用不再需要的记录。',true)
  }
@@ -188,6 +188,7 @@ export function openLearning({call,ainCall,startLocal,onResult,onChange,query=''
  }
  function detail(row){
    if(row.status==='pending')return edit(row)
+   if(row.auto?.state==='running')return watch(row.id,row.auto.id)
    const parts=[bar(home(),node('strong',row.status==='paused'?'red':'learn-ok',statusName[row.status]),
       node('small','','第 '+row.version+' 版')),source(row),labelText(row)]
    const match=snapshot.matches.find(m=>m.id===row.id)
@@ -222,12 +223,17 @@ export function openLearning({call,ainCall,startLocal,onResult,onChange,query=''
    if(['approved','paused'].includes(row.status)){
      const panel=node('section','learn-proof')
      const proof=row.proof
-     panel.append(bar(node('strong',proof.level==='warning'?'red':'','本机复验 · '+evidenceName(row)),
-       node('span','push'),row.lock?button('继续复验',async()=>measure(row,(await call('locked',ref(row))).plan)):
-         button('新样本复验',()=>register(row))))
+     const actions=bar(node('strong',proof.level==='warning'?'red':'','本机复验 · '+evidenceName(row)),node('span','push'))
+     if(row.lock)actions.append(button('继续复验',async()=>measure(row,(await call('locked',ref(row))).plan)))
+     else actions.append(button('新样本复验',()=>register(row)),button('自动对照',()=>automatic(row)))
+     panel.append(actions)
      panel.append(hint(proof.samples?proof.batches+' 批 · '+proof.samples+' 个输入 · '+counts(proof.counts):
-       '换两批未用过的输入，先锁定预期，再记录使用后的结果。普通改稿对照不计入复现。'))
-     if(proof.samples)panel.append(hint('每批都要修正旧错、保留正确项且没有漏项。输入和结果由人提供，不能单独证明因果。'))
+       '用新输入检查方法是否有效。可手动填结果，也可授权同一执行者分别作答，自动比较。'))
+     if(proof.samples)panel.append(hint('自动采集 '+proof.automatic+' 批 · 手动录入 '+(proof.batches-proof.automatic)+' 批 · 通过 '+proof.passed+' 批。预期由人提供，差异不能证明因果。'))
+     if(proof.level==='split')panel.append(hint('自动与手动结果分开计算。请再用同一执行入口和本机模型名称，或同样的手动方式，换一批新题复验。'))
+     if(row.autoRegression)panel.append(node('p','red','未完成的自动对照中还出现过退步，未计入完整批次统计。'))
+     if(row.auto&&row.auto.state!=='complete')panel.append(node('p',row.auto.state==='stopped'?'hint':'red',
+       row.auto.label+' · 上次完成 '+row.auto.done+' / '+row.auto.size+' 对，未计入批次。'+row.auto.reason))
      if(row.lock)panel.append(hint('有 '+row.lock.size+' 个已锁定的输入等待完成。'))
      if(row.community?.receivers){
        panel.append(node('strong','','中心反馈 · '+row.community.receivers+' 个账号'),
@@ -240,10 +246,17 @@ export function openLearning({call,ainCall,startLocal,onResult,onChange,query=''
      const records=node('section','learn-batches',node('h3','','新样本记录'))
      row.batches.forEach((b,index)=>{
        const action=bar(node('strong','','第 '+(row.batches.length-index)+' 批'),hint(when(b.at)),node('span','push'))
+       if(row.auto?.id===b.id)action.append(button('查看本批明细',async()=>{
+         const r=await call('autoStatus',{id:row.id,run:b.id})
+         if(r.details)measured(b,r.details)
+         else tell('本批明细已从服务内存中清除，仅保留统计。')
+       },'link'))
        if(b.reported)action.append(hint('已反馈 · '+when(b.reported)))
        else if(b.canReport&&row.feedback&&['approved','paused'].includes(row.status))
          action.append(button('反馈给作者',()=>previewReport(row,b),'link'))
-       records.append(node('div','learn-history',action,node('p',b.counts.broken?'red':'',counts(b.counts))))
+       const source=b.source==='automatic'?'自动采集 · '+b.label+(b.model?' · '+b.model:''):'手动录入'
+       records.append(node('div','learn-history',action,hint(source+(b.balanced===false?' · 缺少原先正确或错误的对照，不能算通过':'')),
+         node('p',b.counts.broken?'red':'',counts(b.counts))))
      })
      parts.push(records)
    }
@@ -273,7 +286,7 @@ export function openLearning({call,ainCall,startLocal,onResult,onChange,query=''
    show(bar(back(row),node('strong','','反馈给作者')),node('p','',row.lesson.problem),
      hint('当前账号 '+c.name+' · '+c.url+' · 原作者 '+row.source.author),
      node('strong','','第 '+(row.batches.length-row.batches.indexOf(batch))+' 批 · 锁定于 '+when(batch.locked)+' · '+batch.size+' 个输入'),
-     node('p','',counts(batch.counts)),
+     node('p','',(batch.source==='automatic'?'本机自动采集':'本机手动录入')+' · '+counts(batch.counts)),
      hint('只发送这批统计、签收和版本标识、复验类型及证据摘要，不会发送样本、预期或实际结果。作者可看到你的账号。中心按账号统计最近一份反馈。'),
      bar(main('确认反馈',async()=>{
        const result=await call('report',{...ref(row),batch:batch.id,confirmed:true,connection:c.connection})
@@ -285,6 +298,149 @@ export function openLearning({call,ainCall,startLocal,onResult,onChange,query=''
    const el=node('input')
    el.type='text';el.autocomplete='off';el.maxLength=1000;el.placeholder=placeholder
    return field(name,el)
+ }
+ function measured(batch,details){
+   const panel=node('section','learn-measured',node('strong','','自动对照结果 · '+batch.label))
+   const passed=batch.counts.fixed+batch.counts.held
+   panel.append(node('p','', '答对 '+(batch.counts.held+batch.counts.broken)+' / '+batch.size+' → '+passed+' / '+batch.size),
+     hint(counts(batch.counts)+(batch.balanced?'':'。基线全对或全错，本批不能算通过。')))
+   for(const item of details){
+     const state=item.before===item.expected?item.after===item.expected?'held':'broken':item.after===item.expected?'fixed':'missed'
+     const data=node('dl','learn-pair')
+     for(const [k,label] of [['expected','预期'],['before','不带方法'],['after','带方法']]){
+       data.append(node('dt','',label),node('dd',item[k]===item.expected?'learn-ok':'',item[k]))
+     }
+     panel.append(node('div','learn-case-result',node('strong',state==='broken'?'red':'',outcomes[state]+' · '+item.sample),data))
+   }
+   panel.append(hint('本机服务仅在完成后 5 分钟内提供明细。关闭页面后，长期保留的是统计和输入摘要。'))
+   view.querySelector('.learn-measured')?.remove()
+   view.querySelector('.learn-proof')?.after(panel)
+   panel.scrollIntoView({block:'nearest'})
+ }
+ function watch(id,runId){
+   const payload={id,run:runId}
+   const progress=node('progress','learn-progress'),current=hint('正在核对进度…')
+   progress.setAttribute('aria-label','已完成对照的请求数')
+   current.setAttribute('role','status')
+   const title=node('strong','','自动对照中')
+   const stop=button('停止对照',async()=>{
+     await call('autoStop',payload)
+     stop.disabled=true;title.textContent='正在停止'
+   },'line red')
+   const refreshStatus=button('刷新进度',()=>poll(),'quiet')
+   refreshStatus.hidden=true
+   show(bar(home(),title),progress,current,
+     hint('关闭窗口后仍会继续。停止后不会再发起下一次请求，已经提交的请求可能仍然计费。'),
+     bar(stop,refreshStatus))
+   const here=()=>dialog.open&&progress.isConnected
+   async function poll(){
+     if(!here())return
+     if(busy){setTimeout(poll,200);return}
+     try{
+       const {row,details}=await call('autoStatus',payload)
+       if(!here())return
+       refreshStatus.hidden=true
+       const a=row.auto
+       if(a.state==='running'){
+         progress.max=a.size*2;progress.value=a.done*2
+         current.textContent=a.label+' · 已发起 '+a.calls+' / '+progress.max+' 次 · 已完成 '+a.done+' / '+a.size+' 对'
+         if(row.status==='paused')current.textContent+=' · 已暂停召回'
+         setTimeout(poll,650)
+       }else{
+         const s=await call('state',{query})
+         if(!here())return
+         snapshot=s
+         const actual=s.rows.find(x=>x.id===id)
+         if(!actual){list();return}
+         detail(actual);onChange?.()
+         const batch=actual.batches.find(x=>x.id===runId)
+         if(details&&batch)measured(batch,details)
+         if(a.state!=='complete')tell(a.reason,a.state!=='stopped')
+         else tell('已保存自动对照统计。没有向信息网发送结果。')
+       }
+     }catch{
+       if(!here())return
+       current.textContent='暂时无法核对进度，请刷新或重新打开方法。请勿重复启动。'
+       refreshStatus.hidden=false
+     }
+   }
+   setTimeout(poll,0)
+ }
+ async function automatic(row){
+   const options=await call('autoOptions',ref(row))
+   const title=bar(back(row),node('strong','','自动对照 · 第 '+row.version+' 版'))
+   if(!options.engines.length){
+     show(title,hint('未找到执行者。请先启动本机 Ollama 并准备对话模型，或配置工作台支持的模型命令行。'),
+       bar(button('重新检测',()=>automatic(row)),button('手动填写结果',()=>register(row))))
+     return
+   }
+   const select=node('select')
+   select.add(new Option('选择同一执行者',''))
+   for(const item of options.engines)select.add(new Option(item.label+(item.model?' · '+item.model:' · 可能外发并计费'),item.id))
+   const cases=node('div','learn-cases'),estimate=hint('')
+   const sketch=main('预览请求',async()=>{
+     const samples=Array.from(cases.children,line=>{
+       const [sample,expected]=Array.from(line.querySelectorAll('input'),n=>n.value)
+       return {sample,expected}
+     })
+     const p=await call('autoPreview',{...ref(row),engine:select.value,samples})
+     const check=node('input')
+     check.type='checkbox'
+     const confirmRun=main('开始自动对照',async()=>{
+       const r=await call('autoStart',{...ref(row),ticket:p.ticket,confirmed:check.checked})
+       watch(row.id,r.run)
+     })
+     confirmRun.disabled=true
+     check.onchange=()=>{confirmRun.disabled=!check.checked}
+     const requests=node('div','learn-requests')
+     p.requests.forEach((r,i)=>{
+       const arm=r.arm==='before'?'不带方法':'带方法'
+       const body=node('details','learn-request',node('summary','',(i+1)+' · 输入 '+(r.index+1)+' · '+arm),
+         node('div','learn-prompt',r.prompt))
+       body.open=i===0
+       requests.append(body)
+     })
+     show(bar(button('返回修改',form,'quiet'),node('strong','','核对 '+p.requests.length+' 次模型任务')),
+       node('strong','',p.engine.label+(p.engine.model?' · '+p.engine.model:'')),
+       hint(p.engine.id==='ollama'?'将请求发到本机 Ollama。请确认本机服务可信。':
+         '题目、方法和适用范围将提交给所选命令行，可能传给服务商并产生费用。实际模型可能随账号配置变化。'),
+       hint('每个输入分别作答两次，轮换先后顺序。预期值留在本机。点击展开各次请求，预览在 5 分钟后失效。'),
+       requests,hint('完成后自动保存统计。检测到原本答对的题变错，会暂停推荐。中途停止不计为通过。'),
+       ...(row.origin==='ain'?[hint('开始前会向原信息网核对版本和签收，不会发送样本。')]:[]),
+       node('label','choices',check,'预期已独立核对。我同意按上述范围调用执行者并保存统计。'),bar(confirmRun))
+   })
+   function update(){
+     const n=cases.childElementCount
+     estimate.textContent=n+' 个输入 · '+(n*2)+' 次模型任务'
+     sketch.disabled=!select.value||n<2||Array.from(cases.querySelectorAll('input')).some(el=>!el.value.trim())
+   }
+   select.onchange=update;cases.oninput=update
+   function add(values=[]){
+     if(cases.childElementCount>=8)throw Error('每批最多 8 个输入。')
+     const line=node('div','learn-auto-sample',shortInput('样本输入','例如，六场各 30 分钟，共几分钟？只答数字'),
+       shortInput('预期值','例如，180'),button('移除',()=>{line.remove();update()},'quiet red'))
+     const inputs=line.querySelectorAll('input')
+     values.forEach((v,i)=>{inputs[i].value=v})
+     cases.append(line);update()
+   }
+   add();add()
+   const bulk=area('',4,16500)
+   bulk.setAttribute('aria-label','两列样本')
+   bulk.placeholder='从表格复制输入、预期两列，每行一个样本，不含表头。'
+   const paste=node('details','learn-source',node('summary','','从表格粘贴两列'),bulk,button('填入样本',()=>{
+     const lines=bulk.value.trim().split(/\r?\n/).map(line=>line.split('\t'))
+     if(lines.length<2||lines.length>8||lines.some(line=>line.length!==2||line.some(v=>!v.trim()||v.length>1000)))
+       throw Error('需要 2 至 8 行，每行两列用制表符分开，每格 1 至 1000 字。')
+     if([...cases.querySelectorAll('input')].some(i=>i.value)&&!confirm('用表格替换已填入的输入和预期？'))return
+     cases.replaceChildren();lines.forEach(add);bulk.value='';paste.open=false
+   }))
+   function form(){
+     show(title,node('strong','',row.lesson.problem),
+       hint('选 2 至 8 道答案明确的新题，兼顾简单题和容易出错的题。结果仅忽略首尾空白。请勿填入敏感信息。'),
+       field('执行者',select),paste,cases,bar(button('增加输入',()=>add(),'link')),
+       hint('不附带对话、证据或批注。点击预览不会启动模型。'),bar(estimate,node('span','push'),sketch))
+   }
+   form()
  }
  function register(row){
    const cases=node('div','learn-cases'),consent=node('input')

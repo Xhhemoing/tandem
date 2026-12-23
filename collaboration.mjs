@@ -3,12 +3,14 @@ import {join} from 'node:path'
 import {required,entry} from './store.mjs'
 import {documentAction} from './documents.mjs'
 import {openHub,serveHub} from './team-hub.mjs'
+import {localGuest} from './guest.mjs'
 
 // Nothing in links.sqlite is in a portable project or available to pickup keys.
 // The embedded hub and each remote hub see only the explicit fields below.
 const settings=['audience','reviewers','writers','automation','capability']
 const versioned=['task','base','epoch']
 const fields = {
+ guestinvite:[...versioned,'title','text','confirmed','hours','mode','proposal'],guestlist:['task'],guestclose:['task','id'],
  create:['name','display'],join:['code','display'],state:[],invite:['role'],revoke:['member'],
  task:['title','body','assignee',...settings],claim:versioned,assign:[...versioned,'assignee'],
  propose:[...versioned,'text','note'],accept:[...versioned,'proposal'],reject:[...versioned,'proposal','reason'],
@@ -51,7 +53,8 @@ async function remote(url,action,body,token){
 }
 
 export function collaboration(dir,db,address){
- const hub=openHub(join(dir,'team-hub'))
+ const hub=openHub(join(dir,'team-hub'),{ephemeralGuests:true})
+ const guest=localGuest(hub)
  const store=new DatabaseSync(join(dir,'links.sqlite'))
  store.exec(`CREATE TABLE IF NOT EXISTS links(project TEXT PRIMARY KEY, url TEXT, token TEXT, room TEXT, name TEXT, member TEXT);
  CREATE TABLE IF NOT EXISTS origins(project TEXT, room TEXT, task TEXT, job TEXT, rev INTEGER, PRIMARY KEY(project, room, task));`)
@@ -115,6 +118,12 @@ export function collaboration(dir,db,address){
     if(get(k)?.token!==link.token)throw Error('团队身份发生变化，请刷新后重试。')
     return result
   }
+  if(action==='guestinvite'){
+    const url=link.url||await guest.start()
+    const {code,expires,id}=await send(action)
+    if(typeof code!=='string'||!/^[a-f0-9]{48}$/.test(code))throw Error('请升级团队中心后重试。')
+    return {url:url+'/guest/#'+code,expires,id}
+  }
   if(action==='invite'){
     const {code,expires}=await send(action)
     return {code,expires,url:link.url||address()}
@@ -169,5 +178,5 @@ export function collaboration(dir,db,address){
   }
   return send(action)
  }
- return {api,serve:(req,res)=>serveHub(hub,req,res),close:()=>{hub.close();store.close()}}
+ return {api,serve:(req,res)=>serveHub(hub,req,res),close:()=>{guest.close();hub.close();store.close()}}
 }

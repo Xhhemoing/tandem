@@ -1,4 +1,4 @@
-import {format,permissions,evaluate,showMetric} from './manifest.js'
+import {format,permissions,evaluate,showMetric,programFormat,available,transition} from './manifest.js'
 
 // Every element and event is created by the host. Manifest strings are text nodes.
 const sample={
@@ -19,7 +19,33 @@ const sample={
  rules:[{when:{ref:'total',op:'gt',value:240},message:'超过四小时，建议分成两场并安排休息。'}],
  permissions:['material','draft']
 }
-function recipe(goal){
+const desk={
+ format:programFormat,id:'review-desk',version:1,title:'审稿台',
+ description:'每轮 5 篇。录入稿件标题后选择处理结果，保留最近一篇与本轮计数。',
+ fields:[
+  {id:'title',type:'text',label:'稿件标题'},
+  {id:'last',type:'text',label:'最近处理',state:true},
+  {id:'decision',type:'select',label:'结果',options:['未处理','收录','退修'],state:true},
+  {id:'accepted',type:'number',label:'收录数',min:0,max:5,state:true},
+  {id:'returned',type:'number',label:'退修数',min:0,max:5,state:true}
+ ],
+ metrics:[{id:'done',label:'已审',op:'sum',args:['accepted','returned'],unit:'篇'}],
+ gauges:[{label:'本轮进度',ref:'done',total:5}],
+ rules:[{when:{ref:'done',op:'eq',value:5},message:'本轮已结束。请先留存汇总，再开始下一轮。'}],
+ actions:[
+  ...[['accepted','收录'],['returned','退修']].map(([id,label])=>({
+    id,label,when:[{ref:'title',op:'ne',value:''},{ref:'done',op:'lt',value:5}],
+    effects:[{op:'copy',target:'last',ref:'title'},{op:'set',target:'decision',value:label},
+      {op:'add',target:id,value:1},{op:'reset',target:'title'}]
+  })),
+  {id:'again',label:'开始下一轮',when:[{ref:'done',op:'eq',value:5}],
+   effects:['accepted','returned','decision','last'].map(target=>({op:'reset',target}))}
+ ],
+ output:['请核对最近一篇「',{ref:'last'},'」的处理结果（',{ref:'decision'},'）。本轮共审 ',{ref:'done'},'，收录 ',{ref:'accepted'},' 篇，退修 ',{ref:'returned'},' 篇。'],
+ draftInput:'title',
+ permissions:['material','draft','readDraft']
+}
+function recipe(goal,interactive){
  return [
   '为并肩制作一个可安装的项目插件。用户需求如下。',
   goal,
@@ -28,9 +54,13 @@ function recipe(goal){
   'fields 1 至 24 项，type 为 number（需要 min 和 max）、text（单行）、select（options 为 2 至 20 个选项）或 checkbox。initial 可选。字段 when 仅引用较早的字段。',
   'metrics 不超过 12 项，op 支持 sum、product、mean、min、max、divide、difference（除减取两个参数），args 是已有的数值字段 ID、前面指标 ID 或数字常量。count 统计勾选项，只接受 checkbox ID。digits 可选 0 到 6。避免初始除数为零。',
   'rules 最多 12 项，when 的 op 支持 eq、ne，数值还可用 gt、gte、lt、lte。permissions 默认为空数组，只有用户需要带入材料或填入草稿时才声明 material 或 draft，声明不代表获准。',
+  interactive?'交互版字段可选 state:true，只读且不得带 when。gauges 最多 4 项，ref 引用数字字段或指标，total 为正数常量。':'',
+  interactive?'actions 必需，1 至 16 个。每个有 id、label（不超过 36 字）、可选的 when 数组（1 至 8 个条件，须全部成立）、effects 数组（1 至 24 个动作）。每步只写一个已显示的字段 target，同一按钮不可重复写同一字段。取值都用点击前快照。':'',
+  interactive?'effects 格式为 {op,target}，set 另带常量 value，copy 另带同类型字段或指标 ref，add 另带数值 value（可负），toggle 翻转勾选，reset 恢复初始值。禁止额外字段。':'',
+  interactive?'仅在用户需要手动从输入框选取一行时声明 readDraft 权限，须同时提供 draftInput，值为常显可编辑 text 字段 ID。可选输出模板 output 有 1 至 40 项，每项为 1 至 240 字单行文字，或 {"ref":"字段或指标的ID"}。':'',
   '示例供参考，请按需求更名和设计。',
-  JSON.stringify(sample)
- ].join('\n')
+  JSON.stringify(interactive?desk:sample)
+ ].filter(Boolean).join('\n')
 }
 function el(tag,cls='',...children){
  const n=document.createElement(tag)
@@ -63,12 +93,25 @@ function grantPanel(manifest,grants=[]){
  if(!boxes.length)panel.append(hint('未请求额外权限。'))
  return {panel,read:()=>boxes.filter(([,n])=>n.checked).map(([id])=>id)}
 }
-function inputs(m,initial,change){
+function inputs(m,initial,change,act){
  const grid=el('div','ex-fields'),summary=el('div','ex-summary'),hints=el('div','ex-hints')
- const body=el('div','ex-tool',summary,grid,hints)
+ const state=el('dl','ex-state'),actions=row(),gauges=el('div','ex-gauges')
+ const body=el('div','ex-tool',summary,gauges,grid,actions,state,hints)
+ const buttons=new Map()
+ actions.classList.add('ex-actions')
+ if(m.actions){
+   actions.setAttribute('role','group')
+   actions.setAttribute('aria-label','插件动作')
+   for(const a of m.actions){
+     const n=act(a,()=>read().values)
+     actions.append(n)
+     buttons.set(a,n)
+   }
+ }
  const controls=new Map()
  summary.setAttribute('aria-live','polite')
  for(const f of m.fields){
+   if(f.state)continue
    const n=control(f.type,f.label),v=initial[f.id]??f.initial
    if(f.type==='select')for(const option of f.options)n.add(new Option(option,option))
    if(f.type==='number'){n.min=String(f.min);n.max=String(f.max);n.step='any'}
@@ -81,7 +124,7 @@ function inputs(m,initial,change){
    grid.append(box)
  }
  function read(){
-  const values={}
+  const values={...initial}
   for(const [id,{n}] of controls){
    values[id]=n.type==='checkbox'?n.checked:n.type==='number'?n.valueAsNumber:n.value
   }
@@ -91,11 +134,27 @@ function inputs(m,initial,change){
   try{
     const result=read()
     for(const [id,{box}] of controls)box.hidden=!Object.hasOwn(result.values,id)
-    summary.replaceChildren(...m.metrics.map(metric=>el('div','',el('small','',metric.label),
+    const enabled=available(m,result)
+    for(const [a,b] of buttons)b.disabled=!enabled.includes(a)
+    state.replaceChildren(...m.fields.filter(f=>f.state).map(f=>{
+      const value=result.values[f.id]
+      return el('div','',el('dt','',f.label),el('dd','',f.type==='checkbox'?(value?'是':'否'):String(value)||'—'))
+    }))
+    gauges.replaceChildren(...(m.gauges||[]).map(g=>{
+      const progress=el('progress'),value=result.values[g.ref]??result.metrics[g.ref]
+      progress.max=g.total
+      progress.setAttribute('aria-label',g.label)
+      if(value!=null)progress.value=Math.max(0,Math.min(value,g.total))
+      else progress.hidden=true
+      return el('div','',row(el('strong','',g.label),el('span','push'),el('span','',value==null?'—':Number(value.toFixed(6))+' / '+g.total)),progress)
+    }))
+    summary.replaceChildren(...m.metrics.filter(metric=>!m.gauges?.some(g=>g.ref===metric.id)).map(metric=>el('div','',el('small','',metric.label),
       el('strong','',showMetric(metric,result.metrics[metric.id])))))
     hints.replaceChildren(...result.messages.map(x=>el('p','ex-message',x)))
     return true
   }catch(e){
+    for(const b of buttons.values())b.disabled=true
+    gauges.replaceChildren()
     summary.replaceChildren()
     hints.replaceChildren(el('p','red',e.message))
     return false
@@ -103,10 +162,37 @@ function inputs(m,initial,change){
  }
  grid.addEventListener('input',()=>{const valid=recalc();change?.(valid)})
  recalc()
- return {body,read}
+ return {body,read,fill(id,value){
+   const n=controls.get(id).n
+   n.value=value
+   n.dispatchEvent(new Event('input',{bubbles:true}))
+ }}
 }
 
-export function openExtensions({call,onResult,onPrompt,text='',title=''}){
+// A shortcut is chosen by the host user, never by a declaration. Drop delayed
+// list results when a different project or a newer refresh has taken over.
+let shelfTicket=0
+export function mountExtension(project,api,open){
+ const entry=document.querySelector('#rail [data-act=extensions]')
+ const ticket=++shelfTicket
+ const old=document.getElementById('extensionShortcut')
+ if(old?.dataset.project!==project)old?.remove()
+ if(!entry||!project)return
+ return api('extensions/list',{project}).then(({items})=>{
+   if(ticket!==shelfTicket)return
+   const item=items.find(x=>x.pinned&&x.enabled)
+   if(!item){old?.remove();return}
+   const shortcut=old?.isConnected?old:el('button','navitem')
+   shortcut.id='extensionShortcut'
+   shortcut.dataset.project=project
+   shortcut.title='固定插件 · '+item.title
+   shortcut.setAttribute('aria-label',shortcut.title)
+   shortcut.replaceChildren(el('b','truncate',item.title))
+   shortcut.onclick=()=>open('','',item.id)
+   if(!shortcut.isConnected)entry.after(shortcut)
+ }).catch(()=>{if(ticket===shelfTicket)old?.remove()})
+}
+export function openExtensions({call,onResult,onPrompt,readDraft,text='',title='',installed='',refresh}){
  const dialog=el('dialog','extensions')
  dialog.setAttribute('aria-label','项目插件')
  const heading=el('b','','项目插件'),close=el('button','quiet','关闭')
@@ -118,7 +204,7 @@ export function openExtensions({call,onResult,onPrompt,text='',title=''}){
  const leave=()=>!dirty||confirm('尚未保存输入，放弃这次修改？')
  close.onclick=()=>{if(leave())dialog.close()}
  dialog.oncancel=e=>{if(!leave())e.preventDefault()}
- dialog.onclose=()=>dialog.remove()
+ dialog.onclose=()=>{dialog.remove();refresh?.()}
  dialog.onkeydown=e=>e.stopPropagation()
  document.body.append(dialog)
  dialog.showModal()
@@ -152,27 +238,32 @@ export function openExtensions({call,onResult,onPrompt,text='',title=''}){
  async function library(){
    const {items}=await call('list')
    const list=el('div','ex-list')
-   if(!items.length)list.append(hint('此项目尚未安装插件。可先试用访谈排期，或请 Agent 按自己的需要制作工具。'))
+   if(!items.length)list.append(hint('此项目尚未安装插件。试用审稿台可体验多步操作，访谈排期可估算工时。'))
    for(const item of items){
      const info=el('div','',el('h3','',item.title),meta(item))
+     if(item.pinned)info.append(el('small','ex-meta',' · 已固定'))
      if(item.description)info.append(hint(item.description))
      list.append(el('div','ex-item',info,item.enabled?button('打开',()=>open(item.id)):
        button('已停用 · 管理',async()=>manage(await call('get',{id:item.id})))))
    }
    const actions=row()
    if(onPrompt)actions.append(button('让 Agent 制作',make,'main'))
-   actions.append(button('导入插件',()=>importer()),button('预览访谈排期',()=>preview(JSON.stringify(sample)),'quiet'))
-   show('项目插件',actions,list,hint('每个插件只保存本项目中的表单输入。安装前可以检查声明并选择授权。'))
+   actions.append(button('导入插件',()=>importer()),button('预览审稿台',()=>preview(JSON.stringify(desk)),'quiet'),
+     button('预览访谈排期',()=>preview(JSON.stringify(sample)),'quiet'))
+   show('项目插件',actions,list,hint('输入和操作只保存在此项目。可在管理中把常用插件固定到侧栏。'))
  }
  function make(){
    const goal=control('textarea','工具需求')
+   const mode=control('select','插件类型')
+   mode.add(new Option('交互应用 · 按钮、状态与进度','program'))
+   mode.add(new Option('计算表单 · 输入、指标与提示','form'))
    goal.rows=4;goal.maxLength=1200
    goal.placeholder='例如，统计本周评审清单的进度，遇到阻塞项时给出提醒。'
-   show('让 Agent 制作',field('工具需求',goal),
+   show('让 Agent 制作',field('插件类型',mode),field('工具需求',goal),
      hint('将制作说明和你的需求放入新对话。你可以先编辑，再选择执行者并发送。收到回复后可直接预览插件。'),
      row(back(),button('生成对话草稿',async()=>{
        if(!goal.value.trim())throw Error('请先写下工具需求。')
-       await onPrompt(recipe(goal.value.trim()))
+       await onPrompt(recipe(goal.value.trim(),mode.value==='program'))
        dialog.close()
      },'main')))
  }
@@ -213,7 +304,18 @@ export function openExtensions({call,onResult,onPrompt,text='',title=''}){
    if(origin)section.append(hint('来自本机文稿 · '+origin.slice(0,70)))
    if(blocked)section.append(hint('本项目已有 v'+previous.version+'。更新需使用更高版本，当前仅可试用。'))
    else if(previous)section.append(hint('将替换「'+previous.title+'」v'+previous.version+'，沿用 '+kept.length+' 项兼容输入。未沿用的字段将重置，权限需重新勾选。'))
-   const body=[section,inputs(m,values).body,
+   const trial=el('div','ex-trial')
+   function draw(values){
+      const form=inputs(m,values,null,(a,read)=>button(a.label,()=>{
+        const next=transition(m,read(),a.id)
+        draw(next.values)
+        status.textContent='试用中，已执行「'+a.label+'」。本次修改不会写入项目。'
+      }))
+      trial.replaceChildren(form.body)
+   }
+   draw(values)
+   if(m.actions)section.append(hint(m.actions.length+' 个按钮。每次点击都只修改此插件，不能代你发送或发布。'))
+   const body=[section,trial,
      hint('试用输入不会保存。安装后使用声明中的初始值或已兼容的旧值。'),
      details('检查完整声明',el('pre','',JSON.stringify(m,null,2)))]
    if(!blocked){
@@ -231,17 +333,53 @@ export function openExtensions({call,onResult,onPrompt,text='',title=''}){
    },'main')
    const outbound=[]
    for(const grant of item.grants){
+     if(grant==='readDraft')continue
      const send=grant==='draft'?onPrompt:onResult
      if(send)outbound.push(button(permissions[grant],()=>review(item,grant,send)))
    }
    const form=inputs(m,item.values,valid=>{
      dirty=true;save.disabled=!valid
      for(const b of outbound)b.disabled=true
-     status.textContent='有未保存输入。保存后可带回对话。'
-   })
+     status.textContent=m.actions?'有未保存输入。点击插件按钮也会保存当前输入。':'有未保存输入。保存后可带回对话。'
+   },(a,read)=>button(a.label,async()=>{
+     const next=await call('act',{...ref(item),action:a.id,values:read()})
+     tool(next)
+     status.textContent='已保存「'+a.label+'」的结果。可撤销至上次保存。'
+   }))
    const tools=row(back(),button('管理插件',()=>{if(leave())manage(item)},'quiet'))
-   const footer=row(save,...outbound,button('重读已保存值',()=>{if(leave())return open(m.id)},'quiet'))
-   show(m.title,tools,form.body,footer)
+   const incoming=el('div','ex-incoming')
+   incoming.hidden=true
+   if(readDraft&&item.grants.includes('readDraft')){
+     tools.append(button('从输入框节选',async()=>{
+       const {field:id}=await call('draftInput',ref(item))
+       if(!dialog.open)return
+       const value=readDraft()?.split(/\r?\n/).find(s=>s.trim())?.trim()
+       if(!value)throw Error('当前对话输入框为空，请先写一行草稿。')
+       const edit=control('text','待带入的节选')
+       edit.maxLength=1000
+       edit.value=value.slice(0,1000).toWellFormed()
+       const label=m.fields.find(f=>f.id===id).label
+       function dismiss(){incoming.hidden=true;incoming.replaceChildren()}
+       incoming.replaceChildren(field('待带入的节选',edit),
+         hint('只取输入框首个非空行的前 1000 个字符。确认后将替换「'+label+'」，你仍需保存或点击插件按钮。'),
+         row(button('取消',dismiss,'quiet'),button('确认填入字段',async()=>{
+           await call('draftInput',ref(item))
+           if(!dialog.open)return
+           form.fill(id,edit.value)
+           dismiss()
+         },'main')))
+       incoming.hidden=false
+     }))
+   }
+   const undo=item.undo?button('撤销上次操作',async()=>{
+     if(!leave())return
+     tool(await call('undo',ref(item)))
+     status.textContent='已恢复到操作前保存的内容。'
+   }):null
+   if(m.actions)save.className='line'
+   const footer=row(...(m.fields.some(f=>!f.state)?[save]:[]),...(undo?[undo]:[]),...outbound,
+     button('重读已保存值',()=>{if(leave())return open(m.id)},'quiet'))
+   show(m.title,tools,incoming,form.body,footer)
    status.textContent='v'+m.version+' · '+(m.description||'本机表单')
  }
  async function review(item,permission,send){
@@ -260,6 +398,12 @@ export function openExtensions({call,onResult,onPrompt,text='',title=''}){
    const m=item.manifest,grants=grantPanel(m,item.grants)
    const controls=row(back())
    if(item.enabled)controls.append(button('使用插件',()=>tool(item)))
+   if(item.enabled)controls.append(button(item.pinned?'取消固定':'固定到侧栏',async()=>{
+     const next=await call('pin',{...ref(item),pinned:!item.pinned,confirmed:true})
+     manage(next)
+     status.textContent=next.pinned?'已固定到侧栏。':'已取消固定。'
+     refresh?.()
+   }))
    controls.append(button(item.enabled?'停用':'启用',async()=>{
      manage(await call('toggle',{...ref(item),enabled:!item.enabled}))
    }))
@@ -283,11 +427,20 @@ export function openExtensions({call,onResult,onPrompt,text='',title=''}){
        },'red line')))
    },'red quiet')
    show('管理插件',controls,el('div','',el('h3','',m.title),meta(m)),
+     hint('本项目可固定一个插件，固定后会替换原快捷入口。停用或升级后需重新固定。'),
      el('div','',el('strong','','允许的操作'),grants.panel,auth),
      details('检查完整声明',el('pre','',JSON.stringify(m,null,2))),
      hint('导出包含声明及其初始值，不含已保存输入或授权。分享前请检查内容。'),
      row(exporting,button('导入更新',()=>importer()),remove))
  }
- perform(()=>text?preview(text,title):library())
+ perform(async()=>{
+   if(!installed)return text?preview(text,title):library()
+   try{
+     const item=await call('get',{id:installed})
+     if(item.enabled&&item.pinned)return tool(item)
+   }catch{/* Another tab may already have removed this plugin. */}
+   await library()
+   status.textContent='原快捷入口已失效，请重新选择插件。'
+ })
  return dialog
 }

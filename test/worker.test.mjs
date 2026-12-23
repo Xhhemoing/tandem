@@ -18,8 +18,8 @@ async function sandbox(t){
  t.after(()=>rm(dir,{force:true,recursive:true,maxRetries:5}))
  return dir
 }
-function client(dir,address,token,args=stdio,onTask){
- const env={...process.env,HOME:dir,USERPROFILE:dir,TANDEM_HOME:dir,TANDEM_WORKER_ADDRESS:address,TANDEM_WORKER_TOKEN:token}
+function client(dir,address,token,args=stdio,onTask,extra={}){
+ const env={...process.env,HOME:dir,USERPROFILE:dir,TANDEM_HOME:dir,TANDEM_WORKER_ADDRESS:address,TANDEM_WORKER_TOKEN:token,...extra}
  for(const k of Object.keys(env))if(k.toUpperCase()==='PATH')delete env[k]
  env.PATH=dir
  const proc=spawn(process.execPath,[worker,...args],{cwd:dir,windowsHide:true,timeout:14000,env})
@@ -60,6 +60,19 @@ async function channel(t,dir,handler){
  return {address,requests}
 }
 const reply=(e,text)=>({type:'result',step:e.step,attempt:e.attempt,text})
+test('supervised workers do not take a later attempt or dispatch to an unreserved worker',async t=>{
+ const dir=await sandbox(t),{address,requests}=await channel(t,dir)
+ const run=attempt=>client(dir,address,key(),stdio,e=>reply(e,'no'),{
+  TANDEM_WORKER_EXPECT:JSON.stringify({project:'team',job:'job',step:'step-id',attempt})
+ })
+ const changed=await run(2)
+ assert.equal(changed.code,0)
+ assert.deepEqual(changed.events,[{type:'done',reason:'idle',submitted:0}])
+ const stale=await run(3)
+ assert.equal(stale.code,1)
+ assert.deepEqual(stale.events,[])
+ assert.deepEqual(requests.map(r=>r.route),['inbox','inbox','take'])
+})
 test('standalone stdio process handles a real crew member step and only its exact attempt',async t=>{
  let app
  t.after(()=>app?.close())

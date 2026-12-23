@@ -1,27 +1,29 @@
-name: 并肩内测反馈
-description: 用可公开的虚构例子报告操作问题
+name: 并肩内测反馈 · Tandem beta feedback
+description: 用虚构例子报告问题 · Reproduce an issue using fictional data.
 body:
   - type: markdown
     attributes:
       value: |
         这里是公开页面，请只用虚构数据。不要粘贴凭据、对话、日志、项目、截图或反馈文件。请勿在此披露安全漏洞。
+
+        This page is public. Use fictional data. Keep credentials, guest links, conversations, logs, projects, screenshots and feedback files private. Do not disclose security vulnerabilities here.
   - type: input
     id: version
     attributes:
-      label: 并肩版本和操作系统
-      placeholder: 0.5.0，Windows 11
+      label: 并肩版本和操作系统 · Tandem version and operating system
+      placeholder: 0.6.0, Windows 11
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
-      label: 从空项目开始，怎样复现？
-      placeholder: 写下最少的点击步骤和虚构输入。
+      label: 从空项目开始，怎样复现？ · How can we reproduce this in a new project?
+      placeholder: 写下最少的点击步骤和虚构输入。List the steps and example inputs.
     validations:
       required: true
   - type: textarea
     id: result
     attributes:
-      label: 你期待什么，实际发生了什么？
+      label: 你期待什么，实际发生了什么？ · What did you expect, and what happened?
     validations:
       required: true

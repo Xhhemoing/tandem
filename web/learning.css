@@ -43,6 +43,27 @@
 .learning .learn-cases button{min-height:44px}
 .learning .learn-batches{font-variant-numeric:tabular-nums}
 .learning input,.learning select,.learning textarea{font-size:16px}
+.learning .learn-proof>.bar,.learning .learn-history>.bar{flex-wrap:wrap;gap:8px}
+.learning .learn-progress{width:100%;height:10px;accent-color:var(--green)}
+.learning .learn-request{padding-block:10px;border-block-end:1px solid var(--line)}
+.learning .learn-request summary{cursor:pointer}
+.learning .learn-prompt{background:var(--paper);padding:10px 12px;white-space:pre-wrap;margin-top:8px}
+.learning .learn-measured{font-variant-numeric:tabular-nums}
+.learning .learn-case-result{border-block-start:1px solid var(--line);padding:10px 0}
+.learning .learn-pair{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 12px;margin:8px 0 0}
+.learning .learn-pair dt{color:var(--second)}
+.learning .learn-pair dd{margin:0;white-space:pre-wrap}
+.learning .learn-auto-sample{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;align-items:end;gap:8px;padding-block:10px;border-bottom:1px solid var(--line)}
+.learning .learn-auto-sample label{min-width:0}
+.learning .learn-source textarea{width:100%}
+.learning .learn-requests,.learning .learn-measured{min-width:0;overflow-wrap:anywhere}
+@media(max-width:580px){
+ .learning .learn-auto-sample{grid-template-columns:minmax(0,1fr) auto}
+ .learning .learn-auto-sample label:first-child{grid-column:1 / -1}
+ .learning .learn-proof>.bar strong{width:100%}
+ .learning .learn-proof>.bar .push{display:none}
+ .learning .learn-proof{padding-inline:10px}
+}
 @media(max-width:580px){
  .learning{padding-inline:16px}
  .learning .learn-fields{grid-template-columns:minmax(0,1fr)}

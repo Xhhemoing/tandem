@@ -45,7 +45,8 @@ async function validate() {
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw Error('TANDEM_PORT 需要是 0 至 65535 之间的整数。')
   for (const name of ['server.mjs','team-hub.mjs','collaboration.mjs','ain-local.mjs','ain-link.mjs','t3-link.mjs',
     'duty.mjs','bridge.mjs','learning.mjs','extensions.mjs','web/manifest.js','web/live.js','web/live.css',
-    'crew.mjs','web/crew.js','web/crew.css','worker.mjs','beta.mjs','web/beta.js','web/beta.css',
+    'crew.mjs','web/crew.js','web/crew.css','worker.mjs','runtime.mjs','learning-run.mjs','beta.mjs','web/beta.js','web/beta.css',
+    'guest.mjs','web/guest.html','web/guest.js','web/guest.css','web/guest-panel.js',
     'shared-app.mjs','web/app-schema.js','web/shared-app.js','web/shared-app.css',
     'web/duty.js','web/duty.css','web/learning.js','web/learning.css','web/extensions.js','web/extensions.css',
     'web/index.html','web/ui.js','web/style.css','web/teams.js','web/teams.css','web/ain-link.js','web/ain-link.css','web/t3-link.js']) {

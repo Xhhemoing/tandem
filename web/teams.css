@@ -47,6 +47,16 @@ body:has(#teamNav[aria-current=page]) #history button.active{background:none;fon
 #teamDetail{overflow:auto;min-width:0;min-height:0}
 .teamPaper{padding:var(--onstage);max-width:880px;margin:auto}
 .teamPaper h1{margin:14px 0 18px}
+.guestPanel{width:min(94%,660px)}
+.guestPanel summary{cursor:pointer;color:var(--green);font-weight:600}
+.guestPanel form,.guestPanel #guestReady .bar{margin-top:12px}
+.guestPanel details,.guestPanel #guestReady{border-bottom:1px solid var(--line);padding-bottom:17px}
+.guestPanel #guestList section{padding:15px 0;border-top:1px solid var(--line)}
+.guestPanel #guestList p{white-space:pre-wrap;margin:9px 0}
+.guestPanel #guestList section>.bar:last-child{margin-top:8px}
+.guestPanel [role=alert]:not(:empty){margin-bottom:14px}
+.guestPanel .row{align-items:start;font-size:14px}
+.guestPanel [readonly]{font-family:monospace}
 .teamOwner{padding-bottom:18px;border-bottom:1px solid var(--line);font-size:14px;flex-wrap:wrap}
 .teamAvatar{display:grid;place-items:center;background:var(--wash);color:var(--green);width:29px;height:29px;border-radius:50%;font-size:13px;font-weight:600}
 .teamOwner select{background:var(--paper);border-color:transparent}

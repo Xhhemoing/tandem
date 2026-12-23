@@ -7,6 +7,7 @@ import {homedir} from 'node:os'
 import {join,resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {appMutations,sharedApps} from './shared-app.mjs'
+import {guestActions,reviews,serveGuest} from './guest.mjs'
 
 const id=randomUUID
 const fingerprint=s=>createHash('sha256').update(s).digest('hex')
@@ -22,6 +23,7 @@ const legacyChanges=new Set(['task','claim','propose','assign','accept','reject'
 const liveChanges=new Set(['draft','comment','resolve'])
 const actions=new Set(['create','join','state','invite','revoke','profile','access','live','leave','app',...appMutations,...liveChanges,...legacyChanges])
 const capabilities=['general','research','writing','code','audit']
+for(const key of guestActions)actions.add(key)
 const bad=()=>fail(400,'任务权限、协作能力或输入格式不正确。')
 
 function text(value,max,keep=false){
@@ -175,7 +177,7 @@ function changeTask(s,actor,action,b){
   return action==='propose'?{id:task.proposals.at(-1).id}:{rev:task.rev}
 }
 
-export function openHub(dir){
+export function openHub(dir,{ephemeralGuests=false}={}){
   mkdirSync(dir,{recursive:true,mode:0o700})
   const db=new DatabaseSync(join(dir,'team-hub.sqlite'))
   db.exec(`
@@ -199,10 +201,15 @@ export function openHub(dir){
     const s=JSON.parse(db.prepare('SELECT data FROM rooms WHERE id=?').get(key).data)
     s.room.protocol=2
     s.room.apps=true
+    s.room.guest=true
     s.tasks=s.tasks.map(defaults)
     for(const m of s.members)m.capabilities??=[]
     return s
   }
+  const guests=reviews(db,{load,text,rights})
+  // The embedded guest listener gets a fresh loopback origin each launch.
+  // Standalone HTTPS hubs keep their links across restarts.
+  if(ephemeralGuests)guests.endLocalSession()
   const readDraft=db.prepare('SELECT data FROM drafts WHERE room=? AND task=?')
   const writeDraft=db.prepare('INSERT OR REPLACE INTO drafts (room,task,data) VALUES (?,?,?)')
   const presence=new Map()
@@ -294,6 +301,7 @@ export function openHub(dir){
     if(!member)missing()
     if(member.role==='owner')denied()
     db.prepare('DELETE FROM credentials WHERE room=? AND member=?').run(s.room.id,who)
+    guests.revoke(s.room.id,who)
     s.members.splice(s.members.indexOf(member),1)
     for(const t of s.tasks){
       let changed=false
@@ -305,17 +313,18 @@ export function openHub(dir){
         else reassign(t,'')
         changed=true
       }
-      if(changed){t.epoch++;t.updated=timestamp()}
+      if(changed){t.epoch++;t.updated=timestamp();guests.stale(s.room.id,t)}
       presence.delete(t.id+':'+who)
     }
     return {}
   }
   function apply(action,b,token){
+    if(['guestclaim','guestread','guestreply'].includes(action))return guests.visit(action,b,token)
     let s,me,result
     if(action==='create'){
       // This branch is for the trusted embedding host. HTTP create is separately guarded below.
       if(token)denied()
-      s={room:{id:id(),name:text(b.name,64),protocol:2,apps:true},members:[],tasks:[],events:[],used:0,proposalCount:0}
+      s={room:{id:id(),name:text(b.name,64),protocol:2,apps:true,guest:true},members:[],tasks:[],events:[],used:0,proposalCount:0}
       db.prepare('INSERT INTO rooms VALUES (?,?)').run(s.room.id,JSON.stringify(s))
       result=add(s,b.display,'owner')
       me=result.member
@@ -337,11 +346,13 @@ export function openHub(dir){
       if(!me)unauthorized()
       if(action==='state'){
         const {room,members}=s
-        const tasks=s.tasks.filter(t=>rights(t,me).read).map(t=>({...t,permissions:rights(t,me)}))
+        const tasks=s.tasks.filter(t=>rights(t,me).read).map(t=>({...t,permissions:rights(t,me),
+          ...(rights(t,me).manage?{guestReplies:guests.count(room.id,t.id)}:{})}))
         const ids=new Set(tasks.map(t=>t.id))
         const events=s.events.filter(e=>!e.task||ids.has(e.task))
         return {room,me,members,tasks,events}
       }
+      if(guestActions.includes(action))return guests.manage(action,b,s,me,visibleTask(s,me,b.task))
       if(action==='live'||action==='leave')return live(s,me,action,b)
       if(action==='app'||appMutations.includes(action)){
         const task=visibleTask(s,me,b.task)
@@ -362,6 +373,7 @@ export function openHub(dir){
       }else{
         const previous=action==='accept'?visibleTask(s,me,b.task).body:null
         result=changeTask(s,me,action,b)
+        if(action!=='task')guests.stale(s.room.id,s.tasks.find(t=>t.id===b.task))
         if(action==='accept')promote(s,visibleTask(s,me,b.task),previous)
       }
     }
@@ -375,7 +387,7 @@ export function openHub(dir){
     if(!actions.has(action))missing()
     if(!b||typeof b!=='object'||Array.isArray(b))fail(400,'请求应为 JSON 对象。')
     // Check membership, consume invites and change state in one transaction across all processes.
-    db.exec(['state','live','leave','app'].includes(action)?'BEGIN':'BEGIN IMMEDIATE')
+    db.exec(['state','live','leave','app','guestread'].includes(action)?'BEGIN':'BEGIN IMMEDIATE')
     try{
       const result=apply(action,b,token)
       db.exec('COMMIT')
@@ -385,7 +397,9 @@ export function openHub(dir){
       throw e
     }
   }
-  return {dispatch,close(){db.close()}}
+  return {dispatch,close(){
+    try{if(ephemeralGuests)guests.endLocalSession()}finally{db.close()}
+  }}
 }
 
 export async function serveHub(hub,req,res,admin=''){
@@ -398,6 +412,7 @@ export async function serveHub(hub,req,res,admin=''){
   try{
     if(req.headers.origin!==undefined)fail(403,'项目中心仅接受客户端请求。')
     const action=/^\/v1\/([a-z]+)$/.exec(req.url)?.[1]
+    if(['guestclaim','guestread','guestreply'].includes(action))missing()
     if(req.method!=='POST'||!actions.has(action)&&action!=='guarded')missing()
     const token=/^Bearer ([^\s]+)$/i.exec(req.headers.authorization||'')?.[1]
     if(action==='create'){
@@ -427,7 +442,7 @@ export async function serveHub(hub,req,res,admin=''){
 export function createHubServer({dir,admin}){
   const hub=openHub(dir)
   const server=createServer({requestTimeout:15000,headersTimeout:10000},
-    (req,res)=>serveHub(hub,req,res,admin))
+    (req,res)=>req.url.startsWith('/guest/')?serveGuest(hub,req,res):serveHub(hub,req,res,admin))
   server.once('close',()=>hub.close())
   return server
 }

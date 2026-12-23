@@ -5,6 +5,7 @@ import {openT3} from './t3-link.js'
 import {openAIN} from './ain-link.js'
 import {teamWorkspace} from './teams.js'
 import {detectExtension} from './manifest.js'
+import {mountExtension,openExtensions} from './extensions.js'
 import {openCrew,crewLine,canSwitch} from './crew.js'
 
 const $=s=>document.getElementById(s)
@@ -133,11 +134,11 @@ async function learningPanel(id,task){
    startLocal:()=>api('ain/startLocal'),onChange:()=>{if(p?.id===project)composeRecall()},
    onResult:text=>receiveMaterial(text,'经验库 · 已选方法','项目经验',task)})
 }
-async function extensionPanel(text='',title=''){
+async function extensionPanel(text='',title='',installed=''){
  close()
- const {openExtensions}=await import('./extensions.js')
  const project=p.id
- return openExtensions({text,title,call:(a,b)=>api('extensions/'+a,{...b,project}),
+ return openExtensions({text,title,installed,readDraft:()=>p?.id===project?cur().goal:'',
+   refresh:()=>mountExtension(p.id,api,extensionPanel),call:(a,b)=>api('extensions/'+a,{...b,project}),
    onResult:value=>receiveMaterial(value,'项目插件 · 结果','项目插件'),
    onPrompt:makeSharedApp})
 }
@@ -203,6 +204,7 @@ async function load(pid=p?.id,focus=jobId){
  if(ticket!==seq)return
  if(!data.p||!Array.isArray(data.projects))throw Error("无法读取本地工作区，请检查服务后刷新。")
  p=data.p;projects=data.projects
+ mountExtension(p.id,api,extensionPanel)
  const selected=focus==null?(storage('focus.'+p.id)??sessions().find(r=>!r.root.archived)?.tip.id):focus
  jobId=byId(selected)?.id||''
  const d=cur()

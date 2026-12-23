@@ -185,7 +185,8 @@ export function teamWorkspace({api,project,openAIN,openLearning,openT3,toChat,op
    const history=t.proposals.filter(p=>p!==pending)
    const ret=history.at(-1)
    return `<article class="teamPaper">
-   <div class="bar"><span class="teamStatus t-${esc(t.status)}">${status[t.status]}</span><small>${esc(member(t.creator))} 发起 · ${date(t.updated)}</small></div>
+   <div class="bar"><span class="teamStatus t-${esc(t.status)}">${status[t.status]}</span><small>${esc(member(t.creator))} 发起 · ${date(t.updated)}</small>
+    ${currentRev&&manage(t)&&state.room.guest?'<span class="push"></span>'+btn('guest',t.guestReplies?'评审反馈 · '+Number(t.guestReplies):'邀请评审','line') : ''}</div>
    <h1>${esc(t.title)}</h1>
    ${state.room.protocol===2?'<div class="bar teamAccess">'+btn('live','实时共稿','link','compose')+btn('app','共享应用','link','layout')+(manage(t)?btn('access','权限','quiet','sliders'):'')+hint((Array.isArray(t.audience)?'指定成员可见':'团队可见')+(t.automation?' · 允许自动接单':'')+' · '+(specialties[t.capability]||'通用'))+'</div>':''}
    <div class="teamOwner"><span class="teamAvatar">${esc(Array.from(member(t.assignee))[0])}</span><span>${esc(member(t.assignee))}</span>
@@ -241,6 +242,20 @@ export function teamWorkspace({api,project,openAIN,openLearning,openT3,toChat,op
    notice=''
    const pending=t?.proposals.find(x=>x.status==='pending')
    switch(a){
+    case 'guest':{
+      const {openGuest}=await import('./guest-panel.js')
+      const projectId=pid
+      const same=()=>visible()&&projectId===pid&&t===current()
+      return openGuest({task:t,local:state.local||/^http:/.test(state.url),
+       call:(action,data)=>api('team/'+action,{...data,project:projectId}),
+       refresh:async()=>{try{if(same()&&await update())render()}catch(e){error(e)}},
+       reject:t.permissions?.review&&pending?note=>{
+         if(!same())return
+         const box=root.querySelector('.proposal .bar')
+         box.innerHTML=area('退回意见','rejectNote',note,4000,3)+main('reject','确认退回')+btn('latest','取消','quiet')
+         byId('rejectNote').focus()
+       }:undefined})
+    }
     case 'app':{
       if(!state.room.apps)throw Error('当前项目中心不支持共享应用，请先升级中心和客户端。')
       const {openApp}=await import('./shared-app.js')
