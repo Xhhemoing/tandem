@@ -2,7 +2,9 @@
 
 一个进程为多位组员排队，按角色分开授权，同时运行多个独立 Worker。它只连接已有工作台的本机接单接口。可以用自己的 JSONL 客户端，也可以为某些角色选择已有的本机模型入口。运行时不安装服务、不修改 IDE、不开放端口。
 
-使用 Node.js 24 或更高版本。独立包需同目录的 `runtime.mjs`、`runtime-journal.mjs`、`worker.mjs`、`engines.mjs`。Windows 便携版也可将下文的 `node` 换为 `.\runtime\node.exe`。
+使用 Node.js 24 或更高版本。独立包需同目录的 `runtime.mjs`、`runtime-journal.mjs`、`runtime-watch.mjs`、`worker.mjs`、`engines.mjs`。Windows 便携版也可将下文的 `node` 换为 `.\runtime\node.exe`。
+
+需要夜间执行、客户端卡住后自动恢复或定时启动时，直接看[跨日值守](#跨日值守)。普通 `start` 仍按旧配置运行，未确认的提交不会重发。
 
 ## 从两人并行开始
 
@@ -130,6 +132,62 @@ node --no-warnings runtime.mjs deliver ID --confirm
 - `ready` 表示完整答案尚未尝试提交。核对后用 `deliver` 单独交付一次。授权、提示或轮次失效时不提交，原结果保留。更新后的工作台可在原授权与本机恢复证明同时有效时接管旧锁。授权撤销后需重新签发。桌面服务重启或组队改派可能生成新轮次，此时只能手工核对旧结果，不会自动覆盖新工作。
 - `review` 表示没有可安全接续的进度或已经尝试发送且回执未确认。**不会自动重发**。写入 `sending` 之后即使在发出请求前崩溃，也会保守地进入核对。已提交的结果会清理加密快照，只保留状态元数据。删除不能保证清除文件系统和备份中的旧副本。
 - `resolve ID` 用于已人工核对的 `review`。放弃尚可恢复或交付的快照需另行执行 `discard ID --confirm`。两种操作都会删除该快照，保留防重标记。结束后在 PowerShell 执行 `Remove-Item Env:TANDEM_RUNTIME_KEY`，同时清除本次使用的接单凭据。
+
+## 跨日值守
+
+从 0.8 起，`watch` 可以守护主管进程、Worker 和你明确选中的本机 JSONL 客户端。适合能从检查点重算、没有外部副作用的任务。值守依赖一台持续开机、保持唤醒的电脑和同一工作台服务。没有安装后台服务、开机任务或定时器到系统中。
+
+### 先做一次不收费的演练
+
+在本机工作台新建一个使用外部接单的单人任务，输入几行带 `TODO` 和「待确认」的文字。给这个角色签发短期专用凭据。把下面的内容保存到独立的 `night.json`。
+
+```json
+{
+  "seconds": 900, "parallel": 1, "limit": 1,
+  "recoveries": 3, "idleSeconds": 120, "pollSeconds": 5, "inboxRetries": 2,
+  "roles": [{"id":"writer","engine":"stdio","allow":["stdio"],"limit":1}]
+}
+```
+
+在 PowerShell 7.1 或更新版本中运行。先核对地址，另用密码管理器生成并保管 64 位小写十六进制的运行时专用密钥。示例客户端只统计完整提示中有待办标记的行，结果包括提示中的任务说明。先将结果保留在本机，不自动交给工作台。
+
+```powershell
+node --no-warnings runtime.mjs sample-client | Out-File -Encoding utf8NoBOM -NoClobber inspect-lines.mjs
+Get-Content -Encoding utf8 inspect-lines.mjs
+$env:TANDEM_WORKER_ADDRESS = 'http://127.0.0.1:43968'
+$env:TANDEM_WORKER_WRITER_TOKEN = Read-Host '接单凭据' -MaskInput
+$env:TANDEM_RUNTIME_KEY = Read-Host '运行时专用密钥' -MaskInput
+node --no-warnings runtime.mjs watch night.json --client inspect-lines.mjs --durable --once --hold
+node --no-warnings runtime.mjs status
+```
+
+首次演练请用新目录，确保同名文件事先不存在。收到 `assigned`、`checkpointed`、`ready` 后，用前文的 `inspect ID --show` 在私密终端查看结果。按需要 `deliver ID --confirm` 或 `discard ID --confirm`。完成后清理环境变量。
+
+```powershell
+Remove-Item Env:TANDEM_WORKER_WRITER_TOKEN, Env:TANDEM_RUNTIME_KEY, Env:TANDEM_WORKER_ADDRESS -ErrorAction SilentlyContinue
+```
+
+### 设置时间与上限
+
+- 值守总时长 `seconds` 为 1 至 259200 秒，包含等待、重试和执行。跨日可选 86400 或 259200。工作台另行签发 24 或 72 小时的组员凭据，凭据可提前撤销，两者均不会自动续期。工作台「自动接单」仍有自己独立的 8 小时上限。
+- 需要晚些时候启动，可在配置顶层加 `"startAt":"2030-01-02T01:00:00Z"`，替换成本次时限内的未来 UTC 时间。可在 PowerShell 用 `[DateTime]::UtcNow.AddMinutes(10).ToString('yyyy-MM-ddTHH:mm:ssZ')` 生成。收到 `scheduled` 后，值守只等待和读取本机停止指令，到点才创建主管进程并查询工作台。错过时限会停止。
+- 去掉 `--once` 可持续等新任务。每个新任务扣一次额度，接续沿用原任务额度。每个角色与总步骤各限 1 至 20，最多 4 个并发。每隔 `pollSeconds` 查询一次空闲角色，默认 5 秒，可设为 1 至 120 秒。有效任务完成后可立即查询下一步。
+- 每步最多自动接续 `recoveries` 次，主管进程也有相同、独立的重启次数上限。默认 3，允许 1 至 5，等待依次为 0.5、1、2、4、8 秒。每次恢复会核对原步骤、轮次、客户端入口文件、凭据和提示，再用新的占用锁和 `session` 交接。不会因为更新了一次检查点而重置预算。
+- 客户端每次收到任务或进度回执后须在 `idleSeconds` 内继续报告进度或返回结果，默认 900 秒，范围 1 至 28800。超时或异常退出时，只从已经写入的 `progress` 接续。没有检查点、输入顺序错误、提示改变、授权拒绝或达到上限时转人工核对。接单被拒不会自动改用其他角色。
+- 保留 `--hold` 就只暂存结果。去掉它表示允许自动提交各自的最终答案，可能触发工作台中已批准的后续模型调用。完整结果在尝试提交前中断时留在 `ready`。已经进入 `sending` 却看不到回执时留在 `review`，值守不会重发。
+
+### 接自己的客户端
+
+`--client` 必须在命令行明确指定一个已检查的本机 `.mjs` 文件，最多 1 MiB。每项任务各有一个独立的 Node.js 进程。通过标准输入接收 `task` 和 `checkpointed`，通过标准输出每行发送一个 `checkpoint` 或 `result`，其他日志不能混入。接续时按前文的 `resume` 与 `session` 协议处理。不要依赖写出最终结果后的清理代码，值守收到结果后会结束客户端。
+
+客户端收到完整提示和已保存进度。值守的标准输出仅显示事件与元数据。客户端只继承启动必需的系统、路径、临时目录和语言变量，不继承工作台凭据、运行时密钥、模型令牌等账号环境变量。运行时只允许 `stdio` 角色并拒绝 `--approve-model`。客户端本身是以本机用户权限运行的正常程序，**没有操作系统沙箱**。它可以访问你的文件、网络和本地账号。请仅运行可信脚本，同时检查它的依赖。值守只核对入口文件摘要，无法识别依赖变动。外部写入和收费调用可能在接续中重复，应由客户端实现幂等处理或使用人工确认。
+
+### 暂停、停止和异常重启
+
+- 在另一终端用 `status` 查看 `watch.state`、下一次重试时间、主管进程号 `supervisor`、已重启次数 `restarts`、累计接续次数 `recoveries` 以及 `pending` 中的步骤。时间均为 Unix 毫秒。等待自动接续的记录也会出现在 `recoverable` 中，此时无需手工接管。
+- `pause writer` 阻止该角色领取新任务或启动下一次接续，当前任务继续。用 `resume writer` 恢复。用 `stop` 结束整个值守，发出的请求无法撤回。即使定时等待或重试期间也可停止。
+- 主管进程被意外终止时，只要外层值守还活着就会在上限内自动重启。**外层值守本身退出**后，`status` 会显示 `interrupted`。工作台和凭据仍有效时，在相同目录、相同配置、相同入口文件、原密钥与各角色原凭据下，原命令追加 `--resume` 即可继续。总时限、已用额度、暂停和重试次数都沿用原值。举例为 `node runtime.mjs watch night.json --client inspect-lines.mjs --durable --once --hold --resume`。
+- 整机或桌面服务重启会让原凭据失效。请先在工作台检查已交付内容和当前轮次。无法按原授权接续时执行 `stop` 终结中断的值守，按前文的单项核对流程处理快照。已停止、已结束或已超过时限的值守不能通过 `--resume` 恢复。
 
 ## 停止、重试与运行边界
 

@@ -6,6 +6,10 @@
 .learning .learn-peer summary:before{flex:none}
 .learning .learn-peer[open] summary{color:var(--green)}
 .learning .learn-peer .learn-text{margin-block:14px}
+.learning .learn-peer .bar,.learning .learn-batches .bar{flex-wrap:wrap;gap:8px}
+.learning .learn-impact{display:grid;gap:6px;border-block:1px solid var(--line);padding-block:10px}
+.learning .learn-impact-line{display:flex;gap:12px;align-items:baseline;justify-content:space-between;font-variant-numeric:tabular-nums}
+.learning .learn-impact-line>:last-child{flex:none}
 .crew [data-network],.crew [data-network] .crewInfo{min-width:0;overflow-wrap:anywhere}
 .crew [data-network] .bar{flex-wrap:wrap;gap:6px}
 .learning .learn-view>.bar{gap:8px;flex-wrap:wrap}

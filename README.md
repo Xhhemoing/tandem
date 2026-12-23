@@ -2,35 +2,45 @@
 
 把一项任务交给几位 Agent 分头完成，在同一份文稿里和同伴审阅、返修、采纳。每个人保管自己的模型账号和项目资料。桌面工作台在本机运行，支持独立接单进程。
 
-**0.7.0 公开内测**　[下载 Windows x64 便携包](https://github.com/Xhhemoing/tandem/releases/download/v0.7.0-beta.1/Tandem-Windows-x64.zip) · [源码与校验值](https://github.com/Xhhemoing/tandem/releases/tag/v0.7.0-beta.1) · [English](README.en.md) · [在线体验与实录](https://xhhemoing.github.io/tandem/) · [反馈问题](https://github.com/Xhhemoing/tandem/issues/new?template=beta.yml)
+**0.8.0-beta.1 公开内测**　[下载 Windows x64 便携包](https://github.com/Xhhemoing/tandem/releases/download/v0.8.0-beta.1/Tandem-Windows-x64.zip) · [源码与校验值](https://github.com/Xhhemoing/tandem/releases/tag/v0.8.0-beta.1) · [English](README.en.md) · [免安装体验](https://xhhemoing.github.io/tandem/#phone) · [评测记录](https://xhhemoing.github.io/tandem/lab.html)
 
 ## 从一次纠错开始
 
-六场访谈，每场半小时。初稿只算了两小时。打开示例，看团队怎样发现两场遗漏，让外部审阅者核实时间，再把改法留给下一次任务。也可以直接[下载 26 秒英文字幕实录](https://xhhemoing.github.io/tandem/tandem-demo.mp4)。
+六场访谈，每场半小时。初稿只算了两小时。14:00 开始，再留半小时整理，应该到 17:30 才能结束。打开[手机评审示例](https://xhhemoing.github.io/tandem/#phone)，在另一个标签页扮演访客，试着补一句「还要留出休息时间」。把回执粘回原页面，即可看到反馈。也可以看[26 秒英文字幕实录](https://xhhemoing.github.io/tandem/tandem-demo.mp4)。
 
-- **[手机评审](docs/HUB.md)**。从「邀请评审 → 跨设备副本」向同伴展示二维码。对方用浏览器读节选，私下发回回执。副本无法收回，需要控制后续访问时选同机链接或独立 HTTPS 中心。
-- **[小应用工坊](docs/SDK.md)**。让 Agent 编写有按钮、列表和状态的小应用。试试交付看板与交接簿，核对摘要后手动传给另一个应用。支持撤销和升级回退。
-- **[断点恢复](docs/RUNTIME.md)**。独立 Worker 或主管进程中断后，可以用单独密钥恢复已确认的进度。加密保存需主动开启，提交回执不明时先查验，避免重复投递。
-- **[信息网方法](docs/LEARNING.md)**。签收并审核同伴的方法，为本次组队单独授权。后续步骤复查来源和反馈。账号反馈由使用者自报。
-- **[与 Pi Roam 的同题实测](docs/COMPARISON.md)**。两位编辑修改一份排期，再用只读角色尝试改数。两边各运行三轮。[查看原始结果](https://xhhemoing.github.io/tandem/comparison.json)。
-- **[自动对照](docs/LEARNING.md)**。锁定 2 至 8 个样本和期望结果，预览并确认后让选定执行者分别尝试带方法和不带方法的任务。每批启动 4 至 16 次执行，可能收费。
-- **[离线工作流基准](docs/BENCHMARK.md)**。运行 `npm run benchmark` 检查返修、审批与经验退步暂停。使用固定输入，不调用模型。[查看发布时的原始结果](https://xhhemoing.github.io/tandem/benchmark.json)
+## 0.8 新增了什么
+
+1. **[中断后继续值守](docs/RUNTIME.md)**。给可信的本机 JSONL 客户端单独授权，用 `runtime.mjs watch` 从已确认的进度接续。重试有间隔和上限，提交回执不明时停下等人核对。组员凭据可选 24 或 72 小时，工作台自动接单仍限 8 小时。电脑须保持唤醒，整机或桌面服务重启后要重新检查授权。
+2. **[把小应用做成可复用的包](docs/SDK.md)**。在「项目插件 → 导入插件」预览[发布检查示例](docs/release-desk.tandem.json)，核对权限后再安装。作者可从 `node sdk.mjs init ./release-desk` 开始，在本机检查、测试和打包。小应用只运行 SDK 支持的语法，跨应用传递摘要需双方授权和人工确认。
+3. **[先试用同伴的方法](docs/LEARNING.md)**。连接信息网后，在「经验库 → 发现同伴方法」中选「签收并本机试用」。用新题比较有无方法的答对数，手录和各执行入口分开统计。通过复验、无退步和未解决样本后才能审核保留。中心反馈由账号持有人自报。
+4. **[逐题查看模型实测](https://xhhemoing.github.io/tandem/lab.html)**。可检查同一道题的输入、回答与判分。下方列出测量范围和[复跑方法](docs/EVALUATION.md)。
+5. **[中英文上手与作品分享](docs/QUICKSTART-EN.md)**。桌面主界面和访客页可切换中英文，切换语言不翻译项目正文。部分系统报错、提示词和预置模板仍为中文。用虚构数据[分享作品](https://github.com/Xhhemoing/tandem/issues/new?template=showcase.yml)、[反馈复测](https://github.com/Xhhemoing/tandem/issues/new?template=try.yml)或[报告问题](https://github.com/Xhhemoing/tandem/issues/new?template=beta.yml)。请勿公开邀请链接、回执或项目资料。
 
 ## 第一次使用
 
 1. Windows 用户完整解压便携包，双击 **Desktop.cmd**。从源码启动需要 Node.js 24 或以上，在仓库目录运行 `npm start`，无需安装 npm 依赖。
-2. 点「内测反馈 → 打开示例团队」，打开「核对首轮访谈排期」。核对六场访谈的总时长、整理时间和结束时间，选择采纳或退回。示例是虚构的，不调用模型。
+2. 点「团队工作台 → 先用示例团队试一次」，打开「核对首轮访谈排期」。核对六场访谈的总时长、整理时间和结束时间，选择采纳或退回。示例是虚构的，不调用模型。想试英文示例，请在创建前点 **EN**。
 3. 想试自己的任务时，切换到个人项目，打开「自主组队」。先把各角色设为外部接单，即可手动填入结果。使用模型前请先检查资料范围和可能产生的费用。
 
 ![团队工作台按行展示访谈排期的时间修正](docs/images/team.png)
+
+## 哪些结果可以复核
+
+- **[本机模型评测](docs/EVALUATION.md)**。使用 Qwen2.5-1.5B-Instruct Q4_K_M。首轮 8 道模拟题共调用 48 次，直接作答、单人、带方法和双路复核分别通过 0、1、1、0 题，格式错误与截断影响了判分。另取 8 道新题，共调用 16 次，直接作答通过 2 题，生成算式再在本机核算通过 4 题。两批题目与指令不同，不能据此推断真实工作节省了多少时间，也不能给不同产品排出名次。
+- **[离线工作流基准](docs/BENCHMARK.md)**。在源码目录运行 `npm run benchmark`，用固定输入检查返修、审批与经验退步暂停，不调用模型。[查看原始结果](https://xhhemoing.github.io/tandem/benchmark.json)。
+- **[历史协作对照](docs/COMPARISON.md)**。并肩 0.7.0 和 Pi Roam 1.10.0 各运行三轮，检查两人改排期、只读成员写入和重新加载。两人基于同一旧值改同一格时，前者拒绝第二次写入，后者保留最后一次写入。结论限于当时的组件和场景。[查看归档数据](https://xhhemoing.github.io/tandem/comparison.json)。
+
+想参与复测，可在可信源码目录运行 `node qa/community-check.mjs`。它只跑六组本机测试，不需要模型账号。[贡献指南](CONTRIBUTING.md)
 
 ## 这一版能做什么
 
 - **[自主组队](docs/CREW.md)**。协调者规划分工，按能力和已有分配选择组员。无依赖的步骤可以并行，可改派等待中的工作，也可授权复核者退回一次。
 - **[让 Agent 值班](docs/DUTY.md)**。按能力、发起人、时长和任务数授权。可直接交付、双路复核或自主组队。用[独立接单进程](docs/WORKER.md)接入自己的客户端。
 - **[一起改同一份草稿](docs/HUB.md)**。查看在线成员、同步文本、留言、处理冲突。共稿和正式版本分开保存。
+- **[手机评审](docs/HUB.md)**。从「邀请评审 → 分享方式 → 跨设备副本」向同伴展示二维码。对方用浏览器读节选，私下发回回执。副本无法收回，需要控制后续访问时选同机链接或独立 HTTPS 中心。
 - **[管理成员和 Agent 权限](docs/AGENT.md)**。限定谁能看到任务、执笔、审阅，给外部 Agent 发放可撤销的任务和角色凭据。
 - **[复验经验](docs/LEARNING.md)**。先锁定预期，再用两批新输入核实同一版方法，退步时暂停推荐。可以通过[信息网](docs/AIN.md)向原作者反馈统计，样本原文留在本机。
+- **[自动对照](docs/LEARNING.md)**。锁定 2 至 8 个样本和期望结果，预览并确认后让选定执行者分别尝试带方法和不带方法的任务。每批启动 4 至 16 次执行，可能收费。
 - **[一起用一个应用](docs/APPS.md)**。定义字段、计算、分组和审批动作。同伴在任务内共同维护记录，核对后把汇总带回提案。
 - **[让 Agent 制作项目插件](docs/EXTENSIONS.md)**。先试用表单、计算器或清单，确认权限后安装到本项目。内置访谈排期示例可直接上手。
 - **[记录内测体验](docs/BETA.md)**。自愿开启本地统计，同题盲评两种执行方式。预览后由自己决定是否导出或分享，工作台不会自动上传反馈。
@@ -94,4 +104,4 @@ Windows x64 便携包先完整解压，双击 **Desktop.cmd**。它用 Edge 或 
 - 导出项目包含所有材料与记忆、分支、决定、工作表、文稿版本、批注和勾选状态，不包含运行凭证、完整输入快照、待领取的提示或排队指令。导入新项目会重建 ID。已完成任务可继续，未完成记录作为材料留存。记忆先当普通材料，需重新确认。旧评审 JSON 请在原项目接收。
 - 文本材料不超过 14 万字符。模型任务上下文上限 6.4 万字符，复核时两份独立原文各最多带入 1.8 万字符。超长内容须节选。界面导入项目文件上限 11 MiB。完整备份请停服后保管整个数据目录，避免共享凭据。
 - 原材料后续编辑或删除不影响历史任务保存的输入快照。已提交的任务、决定、文稿版本、批注与工作表保存在本机数据库。个人消息草稿和未提交的本机文稿编辑仅保留在当前标签页的会话存储中。清除浏览器数据或关闭窗口可能丢失未提交内容。
-- 这是本地试用版。内置用例证明了接单与回传路径，未验证不同商用服务的真实账号、线上稳定性或相对 Pi Roam 的效率。源码包可运行 `node --no-warnings --test` 查看测试。
+- 这是本地试用版。内置用例覆盖接单与回传路径。不同商用服务的账号兼容性、线上稳定性和相对 Pi Roam 的效率仍需另行验证。在可信源码目录可运行 `npm test` 做完整测试。

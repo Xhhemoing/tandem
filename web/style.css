@@ -72,6 +72,19 @@ input[type=checkbox]{width:16px;height:16px}
 .brand{height:var(--height);padding-left:8px;font-weight:650;font-size:16px;flex:none}
 .brand>svg{color:var(--green);width:24px;height:24px}
 .brand>span{font-size:13px;letter-spacing:.01em;font-weight:500;color:var(--muted)}
+.brand>b{font-weight:inherit}
+.calculation{padding:14px 16px;background:var(--wash);border-radius:10px;margin:12px 0;overflow-wrap:anywhere}
+.calculation b{display:block;margin-top:5px;font:600 20px/1.5 ui-monospace,monospace;color:var(--green)}
+#conversation #language{min-width:40px;min-height:36px;margin-inline:4px}
+#language{border:1px solid var(--line);padding:0 5px;min-width:31px;height:29px;min-height:29px;font-weight:600;color:var(--second);font-size:12px}
+html[lang="en"] .brand>b{display:none}
+html[lang="en"] .brand>span{font-size:17px;font-weight:650;color:var(--text)}
+html[lang="en"] .navitem{font-size:13px;gap:7px}
+html[lang="en"] .navitem span{white-space:normal}
+html[lang="en"] .bar{flex-wrap:wrap}
+html[lang="en"] .quick{flex-wrap:wrap}
+html[lang="en"] #runnote{height:auto}
+@media(min-width:921px){html[lang="en"]{--rail:242px}}
 .project{margin:9px 0 15px;gap:5px;padding-left:10px;background:var(--base);border:1px solid var(--line);border-radius:8px}
 .project select{border:none;flex:1;min-width:0;width:100%;font-weight:550;text-overflow:ellipsis;padding:3px 0;font-size:13px}
 .navitem,#history button{width:100%;justify-content:flex-start;text-align:left;color:var(--second);gap:10px;min-height:37px;font-size:14px}

@@ -1,0 +1,49 @@
+name: "Show your work · 作品展示"
+description: "Share a mini-app, method or team workflow with a fictional example. 用虚构示例展示小应用、方法或协作流程。"
+title: "[Showcase] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. Share only examples you have permission to publish. Use fictional details. Keep names, project files, credentials, invitations, reply codes, screenshots and logs private.
+        这里公开可见。只展示有权公开的虚构示例。不要提交真实姓名、项目文件、凭据、邀请链接、回执、截图或日志。
+  - type: dropdown
+    id: kind
+    attributes:
+      label: "What did you make? · 作品类型"
+      options:
+        - Mini-app or plugin · 小应用或插件
+        - Reusable method · 可复用的方法
+        - Team workflow · 团队协作流程
+        - Other · 其他
+    validations:
+      required: true
+  - type: textarea
+    id: task
+    attributes:
+      label: "Who is it for and what can they do? · 谁能用它做什么？"
+      placeholder: "A coordinator checks six fictional interview slots before accepting a schedule. 协调员在采纳排期前核对六场虚构访谈。"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: "How can someone repeat it? · 怎样复现？"
+      description: "Start with an empty project. Give the Tandem version, fictional inputs and steps. Mention any permissions, network access or possible costs before the steps. 从空项目开始，写明并肩版本、虚构输入和操作。若需权限、联网或可能产生费用，请在步骤前说明。"
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: "What should the reader see? · 怎样验证结果？"
+      placeholder: "After six clicks, the counter shows 6 of 6 and a Start over button. 点击六次，计数显示 6/6，按钮变成重新开始。"
+    validations:
+      required: true
+  - type: input
+    id: example
+    attributes:
+      label: "Public example link (optional) · 公开示例链接（选填）"
+      description: "Only a public HTTPS page that you can share. Omit query strings, fragments, signed URLs and guest links. 只填有权分享的公开 HTTPS 页面。请勿附带查询参数、片段、签名或访客链接。"
+      placeholder: "https://example.org/interview-counter"
+    validations:
+      required: false

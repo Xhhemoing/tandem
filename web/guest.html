@@ -4,20 +4,24 @@
  <meta charset="utf-8">
  <meta name="viewport" content="width=device-width,initial-scale=1">
  <meta name="referrer" content="no-referrer">
- <title>并肩 · 访客评审</title>
+ <title data-en="Tandem · Guest review">并肩 · 访客评审</title>
  <link rel="stylesheet" href="guest.css">
  <script type="module" src="guest.js"></script>
 </head>
 <body>
- <header><strong><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7"/><path d="M8 23V9h5l4 6m0 8V9h5l3 5"/></svg>并肩 <small>Tandem</small></strong><span>访客评审</span></header>
+ <header>
+  <strong><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7"/><path d="M8 23V9h5l4 6m0 8V9h5l3 5"/></svg><span data-en="Tandem">并肩</span><small lang="en">Tandem</small></strong>
+  <span data-en="Guest review">访客评审</span>
+  <button id="language" type="button" lang="en">English</button>
+ </header>
  <main>
   <section id="start">
-   <p class="eyebrow">一次性邀请</p>
-   <h1>一份稿件，等你核对</h1>
-   <p>你的署名会显示给任务管理者。打开后链接失效，请在这个标签页完成评审。无需注册或安装应用。</p>
+   <p class="eyebrow" data-en="One-time invitation">一次性邀请</p>
+   <h1 data-en="You’re invited to review a draft">一份稿件，等你核对</h1>
+   <p data-en="Task managers will see your name. This link works once, so finish your review in this tab. No account or installation needed.">你的署名会显示给任务管理者。打开后链接失效，请在这个标签页完成评审。无需注册或安装应用。</p>
    <form id="join">
-    <label>评审署名<input id="display" type="text" required maxlength="40" placeholder="姓名或昵称" autocomplete="off"></label>
-    <button>打开评审稿</button>
+    <label><span data-en="Reviewer name">评审署名</span><input id="display" type="text" required maxlength="40" placeholder="姓名或昵称" data-placeholder="Name or nickname" autocomplete="off"></label>
+    <button data-en="Open draft">打开评审稿</button>
    </form>
   </section>
   <div id="desk" hidden>
@@ -29,21 +33,21 @@
    <aside>
     <div id="byline"></div>
     <form id="review">
-     <fieldset><legend>你的意见</legend>
-      <label><input name="decision" type="radio" value="ok" required>可以采用</label>
-      <label><input name="decision" type="radio" value="revise">建议修改</label>
-      <label><input name="decision" type="radio" value="unclear">还需确认</label>
+     <fieldset><legend data-en="Your recommendation">你的意见</legend>
+      <label><input name="decision" type="radio" value="ok" required><span data-en="Ready to use">可以采用</span></label>
+      <label><input name="decision" type="radio" value="revise"><span data-en="Suggest changes">建议修改</span></label>
+      <label><input name="decision" type="radio" value="unclear"><span data-en="Needs clarification">还需确认</span></label>
      </fieldset>
-     <label>反馈内容<textarea id="note" maxlength="2000" rows="5" required placeholder="写下需要核实的地方，或说明采用理由"></textarea></label>
-     <button>提交反馈</button>
-     <p>仅可提交一次。反馈不会自动采纳或发布这份稿件。</p>
+     <label><span data-en="Feedback">反馈内容</span><textarea id="note" maxlength="2000" rows="5" required placeholder="写下需要核实的地方，或说明采用理由" data-placeholder="What should be checked or changed? What works well?"></textarea></label>
+     <button data-en="Submit feedback">提交反馈</button>
+     <p data-en="You can submit once. Your feedback does not automatically approve or publish the draft.">仅可提交一次。反馈不会自动采纳或发布这份稿件。</p>
     </form>
     <section id="receipt" hidden role="status"><h2 id="answer"></h2><p id="answerText"></p></section>
     <small id="deadline"></small>
    </aside>
   </div>
   <p role="alert" id="error"></p>
-  <button id="retry" hidden>重新核对访问权限</button>
+  <button id="retry" data-en="Check access again" hidden>重新核对访问权限</button>
  </main>
 </body>
 </html>

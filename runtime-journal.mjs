@@ -11,6 +11,11 @@ export function ensureJournal(db){
  CREATE TABLE IF NOT EXISTS journal_events(
    id TEXT NOT NULL, at INTEGER NOT NULL, event TEXT NOT NULL, seq INTEGER
  );
+ CREATE TABLE IF NOT EXISTS watch(
+   binding TEXT NOT NULL, state TEXT NOT NULL, supervisor INTEGER, restarts INTEGER NOT NULL,
+   retries INTEGER NOT NULL, retryAt INTEGER, startAt INTEGER NOT NULL
+ );
+ CREATE TABLE IF NOT EXISTS watch_tasks(id TEXT PRIMARY KEY, tries INTEGER NOT NULL, due INTEGER);
  CREATE TRIGGER IF NOT EXISTS trim_events AFTER INSERT ON journal_events BEGIN
    DELETE FROM journal_events WHERE rowid<=new.rowid-2000;
  END;

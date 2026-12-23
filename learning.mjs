@@ -76,18 +76,25 @@ function proofOf(row){
  const samples=Object.values(counts).reduce((sum,n)=>sum+n,0)
  const batches=row.batches.length
  const automatic=row.batches.filter(b=>b.source==='automatic').length
- const groups=new Map()
+ const groups=new Map(),performance=new Map()
  let passed=0
  for(const b of row.batches){
-   if(!b.counts.fixed||!b.counts.held||b.counts.missed||b.counts.broken)continue
    const key=b.source==='automatic'?JSON.stringify([b.engine,b.model]):'manual'
+   const current=performance.get(key)||{...(key==='manual'?{source:'manual'}:
+     {source:'automatic',engine:b.engine,label:b.label,model:b.model}),batches:0,samples:0,before:0,after:0,net:0}
+   current.batches++;current.samples+=b.size
+   current.before+=b.counts.held+b.counts.broken
+   current.after+=b.counts.held+b.counts.fixed
+   current.net=current.after-current.before
+   performance.set(key,current)
+   if(!b.counts.fixed||!b.counts.held||b.counts.missed||b.counts.broken)continue
    groups.set(key,(groups.get(key)||0)+1)
    passed++
  }
  const matched=Math.max(0,...groups.values())
  const level=counts.broken||row.textRegression||row.autoRegression||row.status==='paused'?'warning':counts.missed?'mixed':matched>=2?'reproduced':
-   passed>1?'split':passed?'paired':batches?'inconclusive':row.history.length?'text':'reviewed'
- return {counts,batches,samples,level,automatic,passed,matched}
+   passed>1?'split':passed?'paired':batches?'inconclusive':row.history.length?'text':row.trial?'untried':'reviewed'
+ return {counts,batches,samples,level,automatic,passed,matched,groups:[...performance.values()]}
 }
 function register(samples,used){
  if(!Array.isArray(samples)||samples.length<2||samples.length>128)throw Error('每批需要 2 到 128 个样本。')
@@ -222,7 +229,7 @@ export function learning(dir,db,ain,options={}){
  }
  function put(project,row){
    const next={...row,rev:row.rev+1,updated:now()}
-   const drop=next.lock&&!['approved','paused'].includes(next.status)
+   const drop=next.lock&&!['approved','paused','trial'].includes(next.status)
    if(drop)delete next.lock
    const change=store.prepare("UPDATE methods SET data=? WHERE project=? AND id=? AND json_extract(data,'$.rev')=?").run(JSON.stringify(next),project,row.id,row.rev)
    if(!change.changes)throw Error('方法已更新，请重新打开。')
@@ -369,7 +376,7 @@ export function learning(dir,db,ain,options={}){
    }
  })
  function paired(project,row,action,b){
-   if(!['approved','paused'].includes(row.status))throw Error('请先完成本机审核。')
+   if(!['approved','paused','trial'].includes(row.status))throw Error('请先完成本机审核。')
    const save=x=>present(project,put(project,x))
    if(action==='plan'){
      if(b.confirmed!==true)throw Error('请确认预期值来自独立依据，再锁定输入。')
@@ -409,7 +416,7 @@ export function learning(dir,db,ain,options={}){
    })
  }
  async function report(project,row,b){
-   if(!row.feedback||row.origin!=='ain'||!['approved','paused'].includes(row.status))throw Error('仅可反馈已签收的同伴方法。')
+   if(!row.feedback||row.origin!=='ain'||!['approved','paused','trial'].includes(row.status))throw Error('仅可反馈已签收的同伴方法。')
    if(b.confirmed!==true)throw Error('请核对要发送的统计并确认。')
    const batch=row.batches.find(x=>x.id===b.batch)
    if(!batch?.canReport||batch.reported)throw Error('这批样本不可反馈或已发送。')
@@ -427,7 +434,25 @@ export function learning(dir,db,ain,options={}){
    sameVersion.reported=now()
    return {row:present(project,put(project,current)),fresh:result.fresh}
  }
- const network=networkLearning({ain,all,lookup,present,sync,hubKey,match,digest,proofOf,contextual})
+ async function retract(project,row,b){
+   if(b.confirmed!==true)throw Error('请确认撤回这一批反馈。')
+   const batch=row.batches.find(x=>x.id===b.batch)
+   if(!batch?.reported||batch.retracted||row.origin!=='ain'||!row.descriptor)throw Error('没有可撤回的反馈。')
+   const c=await ain.call('status')
+   if(!c.connected||c.connection!==b.connection||hubKey(c)!==row.source.scope||row.descriptor.reviewer!==c.name)
+     throw Error('连接或账号已更改，请重新打开信息网。')
+   matchRev(lookup(project,row.id),b.rev)
+   const {effect}=experiment(project,row,batch.id)
+   if(!effect||effect.fingerprint!==row.descriptor.fingerprint||effect.delivery!==row.descriptor.delivery)
+     throw Error('这批反馈与当前签收不符。')
+   await ain.call('retract',{connection:c.connection,id:row.source.id,confirmed:true,[effectKey]:effect})
+   const current=lookup(project,row.id),item=current.batches.find(x=>x.id===batch.id)
+   if(!item)throw Error('中心已处理，当前版本已变化，请同步。')
+   item.retracted=now()
+   delete current.community
+   return {row:present(project,put(project,current))}
+ }
+ const network=networkLearning({ain,all,lookup,present,sync,hubKey,match,digest,proofOf,contextual,put})
  async function call(action,b={}){
    const project=required(b.project,100)
    db.read(project)
@@ -437,7 +462,7 @@ export function learning(dir,db,ain,options={}){
    if(action==='recall')return {matches:recall(project,b.query,b)}
    if(action==='state'){
      const rows=all(project).sort((a,b)=>b.updated.localeCompare(a.updated))
-     return {rows:rows.map(row=>present(project,row)),pending:rows.filter(x=>x.status==='pending'||x.status==='paused').length,
+     return {rows:rows.map(row=>present(project,row)),pending:rows.filter(x=>['pending','paused','trial'].includes(x.status)).length,
        matches:rank(rows,b.query).slice(0,4).map(m=>contextual(m.row,m.hits)),capacity:maxRows}
    }
    if(action==='preview')return {trial:runChecks(assertionList(b.assertions),b.before,b.after)}
@@ -454,6 +479,7 @@ export function learning(dir,db,ain,options={}){
    if(['autoStatus','autoStop'].includes(action))return automatic.call(project,existing,action,b)
    matchRev(existing,b.rev)
    if(action==='networkInspect')return network.checked(project,existing)
+   if(action==='retract'&&existing.auto?.state!=='running')return retract(project,existing,b)
    if(existing.status==='stale')throw Error('方法已失效，请检查来源。')
    if(existing.auto?.state==='running')throw Error('自动对照执行中，请先等待或停止。')
    if(['autoOptions','autoPreview','autoStart'].includes(action))return automatic.call(project,existing,action,b)
@@ -461,7 +487,7 @@ export function learning(dir,db,ain,options={}){
    if(action==='dismiss')return save({...existing,status:'dismissed'})
    if(action==='restore'){
      if(existing.status!=='dismissed')throw Error('只有已忽略的方法可以恢复。')
-     return save({...existing,status:'pending'})
+     return save({...existing,status:existing.trial?'trial':'pending'})
    }
    if(existing.status==='dismissed')throw Error('该方法已忽略。')
    if(['plan','locked','cancelPlan','evaluate','complete'].includes(action))return paired(project,existing,action,b)
@@ -470,6 +496,9 @@ export function learning(dir,db,ain,options={}){
    if(action==='approve'){
      if(b.confirmed!==true)throw Error('请确认本机审核。')
      const lesson=asLesson(b.lesson),assertions=assertionList(b.assertions)
+     if(existing.trial&&(!['paired','split','reproduced'].includes(proofOf(existing).level)||
+       existing.lock||digest(assertions)!==digest(existing.assertions)))
+       throw Error('试用需要本机至少一批通过，且没有退步、未解决或未完成的样本。')
      if(existing.origin==='ain'){
        if(!same(lesson,existing.lesson))throw Error('信息网原文只能由作者修订。')
        await sync(project,false)
@@ -478,6 +507,7 @@ export function learning(dir,db,ain,options={}){
      const changed=!same(lesson,existing.lesson)||digest(assertions)!==digest(existing.assertions)
      if(changed&&existing.lock)throw Error('请先完成或取消锁定的复验批次。')
      const next={...existing,status:'approved',lesson,assertions,approvedAt:now()}
+     delete next.trial
      if(changed){
        next.history=[]
        next.textRegression=false

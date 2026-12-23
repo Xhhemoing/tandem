@@ -5,7 +5,7 @@ import {discoverEngines,runEngine} from './engines.mjs'
 import {required,now} from './store.mjs'
 
 const names=new Map([['ollama','Ollama'],['codex','Codex'],['pi','Pi'],['claude','Claude Code'],['gemini','Gemini']])
-const isValid=row=>['approved','paused'].includes(row.status)
+const isValid=row=>['approved','paused','trial'].includes(row.status)
 const validate=row=>{
  if(!isValid(row))throw Error('请先审核方法。')
  if(row.lock)throw Error('请先完成或取消已锁定的手动复验。')

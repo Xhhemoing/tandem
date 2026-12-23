@@ -63,25 +63,34 @@ export function collaboration(dir,db,address){
  const origins=(k,room)=>store.prepare('SELECT task,job,rev FROM origins WHERE project=? AND room=?').all(k,room)
  const pending=new Set()
  // Seed only on an explicit request, through the same permission and revision checks.
- function sample(){
-   const name='发布前复核 · 示例团队'
+ function sample(en){
+   const name=en?'Launch review · Sample team':'发布前复核 · 示例团队'
    const project=db.add(name)
-   const owner=hub.dispatch('create',{name,display:'我'})
+   const owner=hub.dispatch('create',{name,display:en?'Me':'我'})
    const {code}=hub.dispatch('invite',{role:'editor'},owner.token)
-   const other=hub.dispatch('join',{display:'林舟（示例）',code})
+   const other=hub.dispatch('join',{display:en?'Lin (sample)':'林舟（示例）',code})
    const post=(title,body,assignee='')=>hub.dispatch('task',{title,body,assignee},owner.token).id
+   let task
+   if(en){
+    post('Check the Windows setup','Open the portable build on a clean computer. Record each step and anything that blocks you.')
+    post('Write a beta invitation','Invite six people with different agents. Explain how to join, what to bring and how to submit a reviewable revision in under 150 words.',owner.member.id)
+    task=post('Check the interview schedule','Six interviews, 30 minutes each.\n120 minutes for interviews and 30 minutes for notes.\nFinish at 16:30.',other.member.id)
+    hub.dispatch('propose',{task,base:1,text:'Six interviews, 30 minutes each.\n180 minutes for interviews and 30 minutes for notes.\nStart at 14:00 and finish at 17:30.',
+      note:'The first schedule missed two interviews. The revision includes all six and gives the start time.'},other.token)
+   }else{
    post('复查 Windows 安装步骤','在一台没有开发环境的电脑上打开便携包。记录从解压到第一份成果之间需要的步骤，标出卡住的地方。')
    post('起草内测邀请','邀请 6 位使用不同 Agent 的同伴参加内测。\n\n请说明怎样加入、需要带什么材料，以及怎样提交一份可复核的修改。请控制在 150 字以内。',owner.member.id)
-   const task=post('核对首轮访谈排期','首轮共 6 人，每场 30 分钟。\n访谈共 120 分钟，预留半小时整理。\n预计 16:30 完成。',other.member.id)
+   task=post('核对首轮访谈排期','首轮共 6 人，每场 30 分钟。\n访谈共 120 分钟，预留半小时整理。\n预计 16:30 完成。',other.member.id)
    hub.dispatch('propose',{task,base:1,text:'首轮共 6 人，每场 30 分钟。\n访谈共 180 分钟，预留半小时整理。\n14:00 开始，预计 17:30 完成。',
      note:'示例提案。原排期漏算了两位参与者，补齐时长并标明开始时间。'},other.token)
+   }
    store.prepare('INSERT INTO links VALUES(?,?,?,?,?,?)').run(project,'',owner.token,owner.room.id,name,owner.member.id)
    return {project,task}
  }
  async function api(action,b){
   const k=b.project
   db.read(k)
-  if(action==='sample')return sample()
+  if(action==='sample')return sample(b.language==='en')
   const link=get(k)
   const connect=async(url,method,input,key)=>{
     const body={}

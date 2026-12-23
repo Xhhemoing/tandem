@@ -490,3 +490,255 @@ test('0.6 ledger is still readable and an interrupted step cannot be retried aft
  assert.equal(requests.filter(r=>r.route==='take').length,0)
  assert.equal((await control('status')).review.length,1)
 })
+
+const watchFlags=['--client','client.mjs','--once','--durable']
+const watchConfig=(extra={})=>({...base,limit:1,parallel:1,roles:[{...role('writer'),limit:1}],...extra})
+async function watchFixture(t,config=watchConfig(),program=''){
+ const f=await setup(t,config)
+ f.env.TANDEM_RUNTIME_KEY=key()
+ const client=join(f.dir,'client.mjs')
+ const code=`import {createInterface} from 'node:readline'
+ import {appendFileSync} from 'node:fs'
+ const log=s=>appendFileSync('observed',s+'\\n')
+ if(Object.keys(process.env).some(k=>/^TANDEM_/i.test(k)))process.exit(3)
+ let item
+ const post=(type,text,seq)=>console.log(JSON.stringify({id:item.id,step:item.step,attempt:item.attempt,session:item.session,type,text,seq}))
+ for await(const line of createInterface({input:process.stdin})){
+   const e=JSON.parse(line)
+   if(e.type==='task'){
+    item=e
+    log('read '+(e.resume?.seq||0))
+   }
+   ${program}
+ }`
+ await writeFile(client,code)
+ return {...f,client,watch:(...flags)=>f.run('watch','team.json',...watchFlags,...flags),
+   reads:()=>readFile(join(f.dir,'observed'),'utf8')}
+}
+const interruptOnce=`
+ if(e.type==='task'){
+  if(!e.resume)post('checkpoint','private client position',1)
+  else if(e.resume.text==='private client position'&&e.session)post('result','private final answer')
+ }else if(e.type==='checkpointed')process.exit(19)`
+test('watch recovers a failed client after acknowledgement on a real 72-hour grant without charging a second task',async t=>{
+ const {dir,home,env,cleanup,watch,control,reads}=await watchFixture(t,watchConfig({seconds:259200}),interruptOnce)
+ const app=await createApp({dir:join(dir,'host'),engineCatalog:async()=>[]})
+ cleanup.push(()=>app.close())
+ const project=app.db.list()[0].id,call=(op,b={})=>app.api(op,{project,...b})
+ const {id:job}=await call('run',{goal:'Private original prompt',mode:'solo',memory:false,engine:'external'})
+ const grant=await call('agent/issue',{name:'writer',role:'primary',minutes:4320})
+ assert.ok(grant.expires>Date.now()+71*3600000)
+ await assert.rejects(call('agent/issue',{name:'writer',role:'primary',minutes:4321}))
+ Object.assign(env,{TANDEM_WORKER_ADDRESS:app.address,TANDEM_WORKER_WRITER_TOKEN:grant.token})
+ const r=watch()
+ const retried=await r.event('retry')
+ assert.equal(retried.operation,'checkpoint')
+ assert.equal(retried.number,1)
+ assert.equal((await r.done).code,0)
+ assert.equal(await reads(),'read 0\nread 1\n')
+ assert.equal(app.db.read(project).jobs.find(j=>j.id===job).stages[0].text,'private final answer')
+ const state=await control('status')
+ assert.equal(state.roles[0].used,1)
+ assert.equal(state.submitted,1)
+ assert.equal(state.watch.state,'finished')
+ assert.equal(state.watch.recoveries,1)
+ assert.equal(state.watch.pending.length,0)
+ for(const secret of [env.TANDEM_RUNTIME_KEY,grant.token,'private client position','private final answer','Private original prompt']){
+  assert.equal((await stateBytes(home)).includes(secret),false)
+  assert.equal((await r.done).stdout.includes(secret),false)
+ }
+})
+test('watch survives both worker and supervisor death, preserves pause and honors a held result',async t=>{
+ const {watch,control,env,reads}=await watchFixture(t,watchConfig(),`
+ if(e.type==='task'&&(e.resume?.seq||0)<2)post('checkpoint','continue at '+(e.resume?.seq||0),1+(e.resume?.seq||0))
+ if(e.type==='task'&&e.resume?.seq===2)post('result','hold for approval')`)
+ const calls=await mockHost(t,env)
+ const w=watch('--hold')
+ const first=await w.event('started')
+ const a=await w.event('checkpointed')
+ const state=await control('status')
+ assert.equal(state.watch.supervisor,first.supervisor)
+ assert.ok(first.supervisor>0&&first.supervisor!==w.proc.pid&&first.supervisor!==process.pid)
+ const worker=(await w.event('assigned')).workerPid
+ assert.ok(worker>0&&worker!==process.pid&&worker!==w.proc.pid)
+ await control('pause','writer')
+ process.kill(worker,'SIGKILL')
+ await w.event('retry')
+ await wait(700)
+ assert.equal(await reads(),'read 0\n')
+ await control('resume','writer')
+ assert.equal((await w.event('checkpointed',2)).seq,2)
+ process.kill(first.supervisor,'SIGKILL')
+ const second=await w.event('started',2)
+ assert.notEqual(second.supervisor,first.supervisor)
+ assert.equal(second.deadline,first.deadline)
+ assert.equal((await w.done).code,0)
+ assert.equal(await reads(),'read 0\nread 1\nread 2\n')
+ assert.equal(calls.filter(e=>e.route==='submit').length,0)
+ const finished=await control('status')
+ assert.equal(finished.ready[0].id,a.id)
+ assert.equal(finished.watch.restarts,1)
+ assert.equal(finished.watch.recoveries,2)
+ assert.equal((await control('inspect',a.id,'--show')).text,'hold for approval')
+})
+test('watch resume requires the same credentials, entry script, flags and budget, with no replay after stop',async t=>{
+ const {watch,env,control,client,reads}=await watchFixture(t,watchConfig(),`
+ if(e.type==='task')post('checkpoint','do not expose this text',1+(e.resume?.seq||0))`)
+ const calls=await mockHost(t,env)
+ const a=watch('--hold')
+ const deadline=(await a.event('started')).deadline
+ const item=await a.event('checkpointed')
+ a.proc.kill('SIGKILL')
+ await a.done
+ const token=env.TANDEM_WORKER_WRITER_TOKEN
+ env.TANDEM_WORKER_WRITER_TOKEN=key()
+ assert.equal((await watch('--resume','--hold').done).code,1)
+ env.TANDEM_WORKER_WRITER_TOKEN=token
+ assert.equal((await watch('--resume').done).code,1)
+ const original=await readFile(client)
+ await writeFile(client,'throw Error("replaced")')
+ assert.equal((await watch('--resume','--hold').done).code,1)
+ await writeFile(client,original)
+ const b=watch('--resume','--hold')
+ assert.equal((await b.event('started')).deadline,deadline)
+ assert.equal((await b.event('checkpointed')).seq,2)
+ await control('stop')
+ const stopped=await b.done
+ assert.equal(stopped.code,0,stopped.stderr)
+ assert.equal(stopped.events.at(-1).reason,'stopped')
+ assert.equal((await control('status')).roles[0].fault,false)
+ assert.equal((await watch('--resume','--hold').done).code,1)
+ assert.equal((await control('status')).recoverable[0].id,item.id)
+ assert.equal(await reads(),'read 0\nread 1\n')
+ assert.equal(calls.filter(e=>e.route==='submit').length,0)
+})
+test('a future watch starts no agents before its window and can be cancelled while waiting',async t=>{
+ const startAt=new Date(Date.now()+480000).toISOString()
+ const {env,watch,control}=await watchFixture(t,watchConfig({seconds:7200,startAt,pollSeconds:15}),interruptOnce)
+ const requests=await mockHost(t,env)
+ const a=watch()
+ const e=await a.event('scheduled')
+ assert.equal(e.startAt,Date.parse(startAt))
+ const status=await control('status')
+ assert.equal(status.watch.state,'scheduled')
+ assert.equal(status.watch.startAt,e.startAt)
+ assert.equal(status.active,0)
+ assert.equal(status.watch.supervisor,null)
+ await control('stop')
+ const result=await a.done
+ assert.equal(result.code,0,result.stderr)
+ assert.equal(result.events.at(-1).reason,'stopped')
+ assert.equal(requests.length,0)
+ assert.equal((await control('status')).watch.state,'stopped')
+})
+test('watch deadline, script, settings and consent are checked before it contacts the host',async t=>{
+ const {env,run,dir,watch}=await watchFixture(t,watchConfig(),interruptOnce)
+ const requests=await mockHost(t,env)
+ for(const changes of [{seconds:259201},{startAt:'2026-01-01T00:00:00'}, {startAt:'2099-01-01T00:00:00Z'},
+   {recoveries:0},{recoveries:6},{pollSeconds:0},{pollSeconds:121},{idleSeconds:0},{roles:[role('writer','pi')]}]){
+  await writeFile(join(dir,'team.json'),JSON.stringify(watchConfig(changes)))
+  const result=await watch().done
+  assert.equal(result.code,1,JSON.stringify(changes))
+ }
+ await writeFile(join(dir,'team.json'),JSON.stringify(watchConfig()))
+ for(const flags of [['--client','client.mjs'],['--durable'],['--durable','--client','missing.mjs'],[...watchFlags,'--approve-model']]){
+  assert.equal((await run('watch','team.json',...flags).done).code,1)
+ }
+ assert.equal(requests.length,0)
+})
+test('retry exhaustion, explicit stop and revoked grants never release a checkpoint for blind replay',async t=>{
+ const {env,run,watch,control,reads}=await watchFixture(t,watchConfig({recoveries:2}),`
+ if(e.type==='task')post('checkpoint','safe cursor',1+(e.resume?.seq||0))
+ if(e.type==='checkpointed')process.exit(1)`)
+ let step='one'
+ const requests=await mockHost(t,env,({route,body,res})=>{
+  if(route==='inbox')return {tasks:[task(step)]}
+  if(route==='take'&&body.recover&&step==='three')res.writeHead(403)
+ })
+ const a=watch()
+ const done=await a.done
+ assert.equal(done.code,1)
+ assert.deepEqual(done.events.filter(e=>e.type==='retry').map(e=>e.delayMs),[500,1000])
+ assert.equal((await control('status')).recoverable[0].seq,3)
+ assert.equal(await reads(),'read 0\nread 1\nread 2\n')
+ step='two'
+ const b=watch()
+ await b.event('retry')
+ await control('stop')
+ await b.done
+ assert.equal(b.events.filter(e=>e.type==='assigned').length,1)
+ step='three'
+ const c=watch()
+ assert.equal((await c.done).code,1)
+ assert.equal(c.events.filter(e=>e.type==='retry').length,1)
+ assert.equal(requests.filter(r=>r.route==='take'&&r.body.step==='three').length,2)
+ assert.equal(requests.filter(r=>r.route==='submit').length,0)
+ assert.equal((await run('watch','team.json',...watchFlags,'--resume').done).code,1)
+})
+test('watch never retries an unknown submission, failed initial task or invalid checkpoint',async t=>{
+ const {env,watch,control}=await watchFixture(t,watchConfig(),`
+ if(e.type==='task'){
+  if(item.step==='first')process.exit(7)
+  post('checkpoint','checkpoint',1)
+ }
+ if(e.type==='checkpointed'){
+  if(item.step==='second')post('checkpoint','invalid',1)
+  else post('result','delivered')
+ }`)
+ let step='first'
+ const requests=await mockHost(t,env,({route,res})=>{
+  if(route==='inbox')return {tasks:[task(step)]}
+  if(route==='submit')res.destroy()
+ })
+ for(const id of ['first','second','third']){
+  step=id
+  const result=await watch().done
+  assert.equal(result.code,1)
+  assert.equal(result.events.filter(e=>e.type==='retry').length,0)
+ }
+ const state=await control('status')
+ assert.equal(state.review.length,2)
+ assert.equal(state.recoverable.length,1)
+ assert.equal(state.review.find(r=>r.step==='third').phase,'sending')
+ assert.equal((await watch().done).code,0)
+ assert.equal(requests.filter(r=>r.route==='submit').length,1)
+ assert.equal(requests.filter(r=>r.route==='take').length,3)
+})
+test('an idle client is replaced from the last checkpoint and a kill during submit leaves one unknown receipt',async t=>{
+ const {env,watch,control,reads}=await watchFixture(t,watchConfig({idleSeconds:2}),`
+ if(e.type==='task'&&!e.resume)post('checkpoint','last cursor',1)
+ if(e.type==='task'&&e.resume)post('result','one submission')`)
+ const reached=Promise.withResolvers(),release=Promise.withResolvers()
+ const requests=await mockHost(t,env,async({route})=>{
+  if(route==='submit'){reached.resolve();await release.promise}
+ })
+ const a=watch()
+ const {supervisor}=await a.event('started')
+ assert.ok(supervisor>0&&supervisor!==process.pid)
+ try{
+  await Promise.race([reached.promise,a.done.then(()=>assert.fail('submit was not started'))])
+  process.kill(supervisor,'SIGKILL')
+ }finally{release.resolve()}
+ assert.equal((await a.done).code,1)
+ const state=await control('status')
+ assert.equal(state.review[0].phase,'sending')
+ assert.equal(state.watch.restarts,1)
+ assert.equal(await reads(),'read 0\nread 1\n')
+ assert.equal(requests.filter(e=>e.route==='submit').length,1)
+ assert.equal((await watch().done).code,0)
+ assert.equal(requests.filter(e=>e.route==='submit').length,1)
+})
+test('the bundled inspection client works without a model or network outside the test host',async t=>{
+ const {env,dir,watch,control}=await watchFixture(t)
+ const {execFile}=await import('node:child_process')
+ const script=await new Promise((ok,fail)=>execFile(process.execPath,['--no-warnings',binary,'sample-client'],
+   {env,cwd:dir,windowsHide:true,timeout:8000},(e,text)=>e?fail(e):ok(text)))
+ await writeFile(join(dir,'client.mjs'),script)
+ const calls=await mockHost(t,env,({route})=>route==='take'?{prompt:'首场\nTODO 见附件\n行内提示\n待确认',lease:key()}:undefined)
+ const r=await watch('--hold').done
+ assert.equal(r.code,0,r.stderr)
+ assert.equal(r.events.filter(e=>e.type==='checkpointed').length,1)
+ const {id}=(await control('status')).ready[0]
+ assert.match((await control('inspect',id,'--show')).text,/2、4/)
+ assert.equal(calls.filter(c=>c.route==='submit').length,0)
+})

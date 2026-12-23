@@ -47,7 +47,9 @@ async function validate() {
     'duty.mjs','bridge.mjs','learning.mjs','extensions.mjs','web/manifest.js','web/live.js','web/live.css',
     'crew.mjs','web/crew.js','web/crew.css','worker.mjs','runtime.mjs','learning-run.mjs','beta.mjs','web/beta.js','web/beta.css',
     'guest.mjs','web/guest.html','web/guest.js','web/guest.css','web/guest-panel.js','web/qrcode.js',
-    'runtime-journal.mjs','learning-network.mjs','web/sdk.js','web/sdk-ui.js','web/sdk-demo.js',
+    'runtime-journal.mjs','runtime-watch.mjs','learning-network.mjs','web/sdk.js','web/sdk-ui.js','web/sdk-demo.js',
+    'web/arithmetic.js','web/locale.js','web/i18n-core.js','web/i18n-more.js','web/i18n-learning.js','web/i18n-sdk.js',
+    'evaluate.mjs','sdk.mjs','sdk-example.mjs','site/lab.html','site/lab.js','site/lab.css','site/model-run.json','site/arithmetic-run.json',
     'shared-app.mjs','web/app-schema.js','web/shared-app.js','web/shared-app.css',
     'web/duty.js','web/duty.css','web/learning.js','web/learning.css','web/extensions.js','web/extensions.css',
     'web/index.html','web/ui.js','web/style.css','web/teams.js','web/teams.css','web/ain-link.js','web/ain-link.css','web/t3-link.js']) {

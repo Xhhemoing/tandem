@@ -86,7 +86,9 @@ def run():
         if os.getenv('TANDEM_QA_SHOTS'):
             page.screenshot(path=str(Path(os.environ['TANDEM_QA_SHOTS'])/'learning.png'))
         button('关闭').click()
-        expect(page.locator('#recall')).to_be_empty()
+        expect(page.locator('#recall [data-act=learn]')).to_have_count(0)
+        expect(page.locator('#recall')).not_to_contain_text('访谈排期')
+        expect(page.locator('#recall button')).to_have_text('按目标找同伴方法')
         assert not errors,errors
         browser.close()
         print('PASS capture, explicit local review, preview-only public form, AIN consent, import, mobile regression pause')

@@ -223,7 +223,7 @@ export function ainLink(dir,env=process.env,lifetime){
       environment,connection:randomUUID(),token:environment?undefined:typeof b.token==='string'?b.token.trim():''}:saved
     const url=origin(c.url),token=credentials(c)
     if(typeof token!=='string'||!/^[a-zA-Z0-9_-]{8,256}$/.test(token))throw Error('请填写有效的信息网令牌。')
-    if(['publish','feedback','withdraw'].includes(action)&&b.confirmed!==true)throw Error('请先确认要提交的内容和范围。')
+    if(['publish','feedback','withdraw','retract'].includes(action)&&b.confirmed!==true)throw Error('请先确认要提交的内容和范围。')
     const info=await request(url,null,'/health',undefined,'GET',lifetime)
     if(info?.status!=='ready'||info.protocol!=='v2')throw Error('此地址不是已就绪的 AIN v2 中心。')
     const api=(path,body,method)=>request(url,token,'/v2/'+path,body,method,lifetime)
@@ -286,6 +286,13 @@ export function ainLink(dir,env=process.env,lifetime){
         const r=await api(id,undefined,'DELETE')
         verify(r.id===id&&r.policy==='withdrawn')
         return {id,withdrawn:true}
+      }
+      case 'retract':{
+        const id=ident(b.id),mark=b[effectKey]?.evidence
+        verify(typeof mark==='string'&&digestPattern.test(mark))
+        const r=await api(id+'/effect/'+mark,undefined,'DELETE')
+        verify(r.id===id)
+        return {id,retracted:true}
       }
       case 'feedback':{
         const id=ident(b.id)

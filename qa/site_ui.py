@@ -9,7 +9,7 @@ stats=json.loads((site/'benchmark.json').read_text(encoding='utf-8-sig'))
 assert stats['passed']==stats['total']==9 and stats['repetitions']==3 and stats['providerCalls']==0
 assert stats['version']==json.loads((root/'package.json').read_text(encoding='utf-8'))['version']
 pair=json.loads((site/'comparison.json').read_text(encoding='utf-8-sig'))
-assert pair['tandem']==stats['version'] and pair['roam']=='1.10.0' and pair['providerCalls']==0
+assert pair['tandem']=='0.7.0' and pair['roam']=='1.10.0' and pair['providerCalls']==0
 assert pair['repetitions']==len(pair['results'])==3
 for run in pair['results']:
     for app in ('tandem','roam'):
@@ -28,7 +28,7 @@ with sync_playwright() as p:
         page.set_default_timeout(5000)
         expect(page.get_by_role('heading',level=1)).to_be_visible()
         expect(page.locator('#test')).to_contain_text(f"{stats['passed']} of {stats['total']} runs passed")
-        assert page.get_by_role('link',name='Download for Windows').first.get_attribute('href').endswith('/v0.7.0-beta.1/Tandem-Windows-x64.zip')
+        assert page.get_by_role('link',name='Download for Windows').first.get_attribute('href').endswith('/v0.8.0-beta.1/Tandem-Windows-x64.zip')
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
         if os.getenv('TANDEM_QA_SHOTS'):
             page.screenshot(path=str(Path(os.getenv('TANDEM_QA_SHOTS'))/f'site-{width}.png'))

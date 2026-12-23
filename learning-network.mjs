@@ -21,7 +21,7 @@ function localExpiry(row,time){
  }
  return until
 }
-export function networkLearning({ain,all,lookup,present,sync,hubKey,match,digest,proofOf,contextual}){
+export function networkLearning({ain,all,lookup,present,sync,hubKey,match,digest,proofOf,contextual,put}){
  // Expiring offers never reach the job snapshot. Active crews keep only an
  // evidence digest so later guards survive a restart without a reusable offer.
  const offers=new Map()
@@ -54,13 +54,18 @@ export function networkLearning({ain,all,lookup,present,sync,hubKey,match,digest
    const list=items.map(card=>{
      const {score,hits}=match(card,query),{fingerprint,created}=card[traceKey]||{}
      const imported=rows.find(r=>r.source.id===card.id)
+     const proof=imported&&proofOf(imported)
      return {author:card.author,lesson:card.lesson,received:!!card.received,
+       ...(proof?.groups.length?{local:proof.groups[0],level:proof.level}:{}),
        ...(imported?{method:imported.id,status:imported.status}:{}),community:card.community,selection:choose(project,c,card),
        fingerprint:fingerprint?.slice(0,12),published:created,score,hits}
-   }).filter(v=>!query||v.score>0)
-   // Text relevance comes first. Aggregate reports are a discovery signal only.
-   list.sort((a,b)=>Number(!!a.community?.regressions)-Number(!!b.community?.regressions)||
-     b.score-a.score||(b.community?.receivers||0)-(a.community?.receivers||0))
+   }).filter(v=>!query||v.score>0&&!['dismissed','paused'].includes(v.status))
+   // Local results break relevance ties. Peer totals are a hint, never proof.
+   const risk=item=>Number(!!(item.community?.regressions||item.community?.counts.missed||
+     ['mixed','warning'].includes(item.level)||['paused','dismissed'].includes(item.status)))
+   const benefit=item=>item.level==='reproduced'?2:['paired','split'].includes(item.level)?1:0
+   list.sort((a,b)=>risk(a)-risk(b)||b.score-a.score||benefit(b)-benefit(a)||
+     (b.community?.receivers||0)-(a.community?.receivers||0))
    return {items:list.slice(0,30),total:list.length,hub:c.url,account:c.name}
  }
  async function receive(project,b){
@@ -72,6 +77,10 @@ export function networkLearning({ain,all,lookup,present,sync,hubKey,match,digest
    await sync(project,true,item.id,c.connection)
    const row=all(project).find(x=>x.origin==='ain'&&x.source.scope===hubKey(c)&&x.source.id===item.id)
    if(!row||row.status==='stale')throw Error('无法引入，请同步并检查版本和容量。')
+   if(b.trial===true){
+     if(row.status!=='pending'||!row.descriptor)throw Error('请打开项目中的现有记录，或重新核对签收。')
+     return {row:present(project,put(project,{...row,status:'trial',trial:true}))}
+   }
    return {row:present(project,row)}
  }
  async function inspect(project,row){

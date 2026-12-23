@@ -40,7 +40,7 @@ export function agents(db){
    validate(!previous||recover===true&&previous.grant===scope&&previous.proof===proof,
      '本轮已由另一接单进程领取。')
    if(seconds===undefined)return {}
-   validate(current(scope)&&finite(seconds,28800),'只允许使用专属凭据限时领取。')
+   validate(current(scope)&&finite(seconds,259200),'只允许使用专属凭据限时领取。')
    prune()
    const lease=randomBytes(24).toString('hex')
    leases.set(s.id,{grant:scope,lease,proof,attempt:s.attempt,expires:Math.min(scope.expires,Date.now()+seconds*1000)})
@@ -63,7 +63,7 @@ export function agents(db){
      issued.delete(g.hash)
      return {ok:true}
    }
-   validate(action==='issue'&&(slots.includes(b.role)||b.role==='crew')&&finite(b.minutes,480)&&grants.length<24,'请选步骤和有效期，每个项目最多 24 个活跃凭据。')
+   validate(action==='issue'&&(slots.includes(b.role)||b.role==='crew')&&finite(b.minutes,4320)&&grants.length<24,'请选步骤和有效期，每个项目最多 24 个活跃凭据。')
    const token=randomBytes(32).toString('hex')
    const g={id:randomUUID(),hash:key(token),name:required(b.name,48),project:b.project,role:b.role,
        task:b.task?required(b.task,128):'',expires:until(b.minutes)}

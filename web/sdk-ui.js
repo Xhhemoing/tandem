@@ -1,3 +1,4 @@
+import {tr as uiText} from './locale.js'
 import {sdkView} from './sdk.js'
 
 // A fixed host renderer. User code can only choose these components and their
@@ -42,6 +43,6 @@ export function sdkUI(manifest,values,{button,invoke,dirty}){
    }
  }
  const root=el('section','sdk-view',component(tree))
- root.setAttribute('aria-label','小应用操作区')
+ root.setAttribute('aria-label',uiText("小应用操作区"))
  return root
 }

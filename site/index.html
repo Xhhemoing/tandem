@@ -16,15 +16,15 @@
 </head>
 <body>
  <header><span class="brand"><img src="mark.svg" alt="" width="33" height="33">Tandem</span>
- <nav><a href="#phone">Try it</a><a href="#test">Benchmark</a><a href="https://github.com/Xhhemoing/tandem/blob/main/README.en.md">Docs</a><a href="https://github.com/Xhhemoing/tandem">GitHub ↗</a></nav></header>
+ <nav><a href="#phone">Try it</a><a href="lab.html">Model trials</a><a href="https://github.com/Xhhemoing/tandem/blob/main/README.en.md">Docs</a><a href="https://github.com/Xhhemoing/tandem">GitHub ↗</a></nav></header>
  <main>
   <section class="hero">
    <div class="lead">
-    <p class="label">LOCAL WORKSPACE &nbsp; / &nbsp; PUBLIC BETA 0.7</p>
+    <p class="label">LOCAL WORKSPACE &nbsp; / &nbsp; PUBLIC BETA 0.8</p>
     <h1>Agents draft.<br><em>You decide.</em></h1>
     <p class="intro">Give your agents a brief. Check their changes with a teammate, then test which corrections are worth keeping.</p>
-    <div class="actions"><a class="primary" href="https://github.com/Xhhemoing/tandem/releases/download/v0.7.0-beta.1/Tandem-Windows-x64.zip">Download for Windows</a><a class="watch" href="#demo">Watch the demo</a></div>
-    <p class="note">Windows x64 · Chinese interface · <a href="https://github.com/Xhhemoing/tandem/releases/tag/v0.7.0-beta.1">Source &amp; checksums</a></p>
+    <div class="actions"><a class="primary" href="https://github.com/Xhhemoing/tandem/releases/download/v0.8.0-beta.1/Tandem-Windows-x64.zip">Download for Windows</a><a class="watch" href="#demo">Watch the demo</a></div>
+    <p class="note">Windows x64 · English / 中文 · <a href="https://github.com/Xhhemoing/tandem/releases/tag/v0.8.0-beta.1">Source &amp; checksums</a></p>
    </div>
    <div class="stage">
     <div class="proof">
@@ -71,20 +71,30 @@
     <a href="https://github.com/Xhhemoing/tandem/blob/main/README.en.md">English quickstart ↗</a></div>
    <div class="guideList">
     <details open><summary>Invite a guest</summary><p>Use a QR code for a short copy. Recipients can keep it. For live access that you can revoke, use a local guest link or a separate HTTPS hub. Keep the desktop port private.</p><a href="https://github.com/Xhhemoing/tandem/blob/main/README.en.md#ask-someone-to-review-one-excerpt">Review guide ↗</a></details>
-    <details><summary>Resume interrupted work</summary><p>Enable encrypted checkpoints for workers that report progress. Recover from the last confirmed step. When delivery is uncertain, inspect it before retrying.</p><a href="https://github.com/Xhhemoing/tandem/blob/main/docs/RUNTIME.md">Runtime guide ↗</a></details>
-    <details><summary>Build a tool for your project</summary><p>Ask an agent for a small app with lists, functions and saved state. Preview the behavior and approve a handoff to a second tool. Apps use a restricted language.</p><a href="https://github.com/Xhhemoing/tandem/blob/main/docs/SDK.md">Mini-app SDK ↗</a></details>
-    <details><summary>Test a correction</summary><p>Lock your expected answers first. Review the prompts before starting paired runs with and without the method. Results are tied to a method version. A regression pauses its recommendation.</p><a href="https://github.com/Xhhemoing/tandem/blob/main/docs/LEARNING.md">How retesting works ↗</a></details>
+    <details><summary>Resume interrupted work</summary><p>Schedule a start and grant a worker up to 72 hours. The watch process can restart interrupted workers from confirmed checkpoints. When delivery is uncertain, inspect it before retrying.</p><a href="https://github.com/Xhhemoing/tandem/blob/main/docs/RUNTIME.md">Runtime guide ↗</a></details>
+    <details><summary>Build a tool for your project</summary><p>Ask an agent for a small app with lists, functions and saved state. Preview the behavior and approve a handoff to a second tool. Apps use a restricted language.</p><a href="https://github.com/Xhhemoing/tandem/blob/main/docs/SDK-EN.md">Build a mini-app ↗</a></details>
+    <details><summary>Test a correction</summary><p>Find a shared method by goal and try a copy in your project. Lock your expected answers first. Review the prompts before starting paired runs with and without the method. Results are tied to a method version. A regression pauses its recommendation.</p><a href="https://github.com/Xhhemoing/tandem/blob/main/docs/LEARNING.md">How retesting works ↗</a></details>
    </div>
   </section>
   <section id="test">
    <div class="story"><p class="label">04 &nbsp; / &nbsp; BENCHMARK</p><h2>Check the workflow.</h2><p>Run the same cases in an isolated project with Node.js 24 or later. Fixed inputs test how the software handles a handoff. They cannot measure model quality or predict time saved by your team.</p>
    <a href="https://github.com/Xhhemoing/tandem/blob/main/docs/BENCHMARK.md">Method and limits ↗</a></div>
-   <div class="terminal"><span>Windows x64 · Node 24.18 · v0.7.0</span><h3>9 of 9 runs passed</h3>
+   <div class="terminal"><span>Windows x64 · Node 24.18 · v0.8.0</span><h3>9 of 9 runs passed</h3>
    <p>3 fixtures × 3 rounds · 0 model calls</p>
    <code>node --no-warnings benchmark.mjs --json --repetitions 3</code><a href="benchmark.json">Inspect the release run ↓</a></div>
   </section>
+  <section id="trials">
+   <div class="story"><p class="label">05 &nbsp; / &nbsp; MODEL TRIALS</p><h2>When does a second pass help?</h2>
+    <p>On eight short tasks two drafts and a review failed every strict check. On eight new tasks, computing a proposed formula locally helped in some cases. Read the misses alongside the successes.</p>
+    <a href="lab.html">Inspect all 64 model calls ↗</a></div>
+   <div class="guideList">
+    <details open><summary>Try Release Desk</summary><p>Download the example, preview it in Project plugins and mark a release check as passed. Your changes stay in this project.</p><a href="release-desk.tandem.json" download>Download example app ↓</a></details>
+    <details><summary>Start in English</summary><p>Choose English on the home screen. Use the sample team to review a proposal without a model or account.</p><a href="https://github.com/Xhhemoing/tandem/blob/main/docs/QUICKSTART-EN.md">English walkthrough ↗</a></details>
+    <details><summary>Share your workflow</summary><p>Use invented data and include steps others can reproduce. See the <a href="https://github.com/Xhhemoing/tandem/blob/main/CONTRIBUTING.md">contribution guide</a> before posting publicly.</p><a href="https://github.com/Xhhemoing/tandem/issues/new?template=showcase.yml">Submit a public example ↗</a></details>
+   </div>
+  </section>
   <section id="comparison">
-   <div class="story"><p class="label">05 &nbsp; / &nbsp; SERVER TEST</p><h2>Two edits, one cell.</h2>
+   <div class="story"><p class="label">06 &nbsp; / &nbsp; ARCHIVE · 0.7</p><h2>Two edits, one cell.</h2>
     <p>Two editors read the same value. One sends 195 and the other sends 210. Which number stays?</p>
     <a href="https://github.com/Xhhemoing/tandem/blob/main/docs/COMPARISON.md">Reproduce the comparison ↗</a></div>
    <div class="guideList">

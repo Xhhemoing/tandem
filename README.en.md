@@ -1,91 +1,93 @@
 # Tandem · 并肩
 
-**Run an agent team on your computer. Review the changes, decide what to keep, and check whether the same advice helps on the next task.**
+**Run an agent team on your computer. Review a proposed change with a teammate, decide what to keep and test whether the same advice helps on a new task.**
 
-[Windows x64 download](https://github.com/Xhhemoing/tandem/releases/download/v0.7.0-beta.1/Tandem-Windows-x64.zip) · [Release notes and checksums](https://github.com/Xhhemoing/tandem/releases/tag/v0.7.0-beta.1) · [Website](https://xhhemoing.github.io/tandem/) · [中文](README.md)
+**0.8.0-beta.1** · [Windows x64 download](https://github.com/Xhhemoing/tandem/releases/download/v0.8.0-beta.1/Tandem-Windows-x64.zip) · [Release notes and checksums](https://github.com/Xhhemoing/tandem/releases/tag/v0.8.0-beta.1) · [English quickstart](docs/QUICKSTART-EN.md) · [中文](README.md)
 
-Tandem 0.7.0 is a public beta. The desktop interface is in Chinese. The walkthrough below includes the labels you will see. You can try the sample, guest review, and interactive plugins without a model account.
+## Try one review
 
-## Try the beta
+The team has scheduled six half-hour interviews, starting at 14:00. Add 30 minutes for notes and the earliest finish is 17:30. Where is the break?
 
-[Try a review in two browsers](https://xhhemoing.github.io/tandem/#phone) with a fictional schedule. The phone reader works in English and Chinese. Use the [replication form](https://github.com/Xhhemoing/tandem/issues/new?template=try.yml) to tell us which step worked or failed. Keep real links and reply codes private.
+[Open the phone demo](https://xhhemoing.github.io/tandem/#phone), choose **Create sample link → Open as guest** and request a break. Copy the reply code back to the first tab and select **Check reply**. Keep the first tab open until you see your feedback. The sample needs no account, installation or model. Use only fictional details.
 
-The [SDK](docs/SDK.md) has two working mini-apps and a restricted programming language. [Worker checkpoints](docs/RUNTIME.md) support opt-in encrypted recovery from a process exit. Teams can approve a [peer method](docs/LEARNING.md) for a single run after checking its version and evidence. Peer reports are self-reported.
+## What's new in 0.8
 
-We tested how [Tandem and Pi Roam handle competing edits](docs/COMPARISON.md) using each product’s actual server components. The test covers shared state, roles and persistence. It makes no model calls.
+- **[Recover interrupted work](docs/RUNTIME.md)**. An opt-in watcher can resume a trusted local client from its last confirmed checkpoint. It limits retries and flags uncertain deliveries for review. The host computer must stay awake.
+- **[Build a mini-app](docs/SDK-EN.md)**. Import [Release Desk](docs/release-desk.tandem.json) or use `node sdk.mjs` to create, test and pack your own app. Apps use a restricted language. Sending a report between apps requires approval.
+- **[Try a peer method](docs/LEARNING.md)**. Test advice locally before approving it for your project. Compare correct answers with and without the method. Manual observations and model runs are tracked separately.
+- **[Inspect local model results](https://xhhemoing.github.io/tandem/lab.html)**. Read the answers, scores and failures in two small trials. The [evaluation guide](docs/EVALUATION.md) explains the scoring rules and how to reproduce the runs.
+- **[Work in English or Chinese](docs/QUICKSTART-EN.md)**. Switch languages in the main desktop interface or guest reader. Some system errors, prompts and built-in templates are still in Chinese. [Share a public example](https://github.com/Xhhemoing/tandem/issues/new?template=showcase.yml) with a fictional input and a result another person can check.
 
 ## Start locally
 
 **Windows x64** — Extract the entire portable archive and double-click `Desktop.cmd`. The archive includes Node.js and the optional local Agent Information Network (AIN) service. Use `Start.cmd` to open Tandem in your usual browser.
 
-**From [source](https://github.com/Xhhemoing/tandem/releases/download/v0.7.0-beta.1/tandem.zip)** — Install Node.js 24 or newer and run the following from the directory containing `package.json`. No npm dependencies are needed for the workbench.
+**From [source](https://github.com/Xhhemoing/tandem/releases/download/v0.8.0-beta.1/tandem.zip)** — Use Node.js 24 or newer and run the following from the directory containing `package.json`. The workbench needs no npm dependencies.
 
 ```sh
 npm start
 ```
 
-The default address is [127.0.0.1:43968](http://127.0.0.1:43968/). Keep the desktop port private. Closing the window leaves the service running. To stop it, use **项目管理 → 退出本机服务** (Project settings → Quit local service). Before upgrading, stop the old service and back up your entire `~/.tandem` directory. Upgrade a separately hosted team hub alongside its clients.
+The default address is [127.0.0.1:43968](http://127.0.0.1:43968/). Keep the desktop port private. Closing the window leaves the service running. Save drafts before **Project settings → Quit local service → Confirm quit**. Before upgrading, stop the old service and back up your entire `~/.tandem` directory. Upgrade a separately hosted team hub alongside its clients.
 
 ## Catch a scheduling mistake
 
-Start in an empty project. The fictional team is created in a separate local project. This exercise requires no invitations, model calls, or feedback tracking.
-
-| Click this label | What to do |
-| --- | --- |
-| **团队工作台 → 先用示例团队试一次** | Open the team workspace and try the sample. You can also use **内测反馈 → 打开示例团队** (Beta feedback → Open sample team). |
-| **核对首轮访谈排期** | Open the proposal to check the first interview schedule. |
-| **查看原文** | Read the original. It allocates 120 minutes for six 30-minute interviews. |
-| **采纳提案** or **退回修改** | Accept the correction or request changes. Six interviews take 180 minutes. With 30 minutes of cleanup, a 14:00 start gives a 17:30 finish. |
-| **经验库** | After accepting, inspect the suggested lesson. Edit the wording and remove private details before approving a reusable method. |
+1. Select **EN** before creating the sample. Changing the interface language preserves existing project text.
+2. Open **Team workspace → Try a sample team → Check the interview schedule**. This creates a separate local project with fictional data.
+3. Choose **View original**. The draft allows only 120 minutes for interviews. The revision allows 180 minutes and moves the finish to 17:30.
+4. Select **Accept revision** to keep the correction or **Request changes** to ask for a break. After accepting, open **Methods** to inspect the proposed lesson. Remove private details before saving a reusable method.
 
 ![The sample review shows the correction from 120 to 180 minutes and the revised finish time](docs/images/team.png)
 
-## Ask someone to review one excerpt
+## Invite a reviewer
 
-As a task manager, open **邀请评审** (Invite reviewer) on the current task. **分享标题** and **分享内容** are prefilled. Edit both down to exactly what the guest should see. Pick **只读** (Read only) or **阅读并反馈一次** (Read and leave one response), choose an expiry, confirm the scope, then click **生成链接 → 复制链接** (Generate link → Copy link).
+As a task manager, choose **Invite reviewer** on the current task. Edit **Shared title** and **Shared text** down to exactly what the guest should see.
 
-Send the link privately to one person. The first person to claim the link gets the review session. Their display name is self-reported. Guests see the selected title and text, with no membership or access to the team workspace. A comment cannot accept or publish a proposal. Use **撤回访问** to revoke access. Copies already taken remain with the recipient.
+- For a live link, select **Read only** or **Read and reply once**, choose an expiry, confirm the scope and select **Create link → Copy link**. Send the link privately. The first person to claim it gets the session. The guest supplies their own display name and cannot accept or publish a proposal. **Revoke access** stops future access. Copies already taken remain with the recipient.
+- For a **cross-device copy**, choose **Sharing mode → Cross-device copy**. Anyone with the link or QR code can read the excerpt. The GitHub Pages reader unpacks the link fragment locally. Ask the guest to send back the reply code privately. Paste it into **Phone reply code** and select **Import reply**. You can stop accepting replies, but cannot recall copies.
 
-For a **cross-device copy** without a server, choose **分享方式 → 跨设备副本**. The QR code and link contain the excerpt. Anyone with the link can read it, so share only material you can give away permanently. The reader loads from GitHub Pages and unpacks the fragment locally. Ask the guest to send back the reply code. Paste it into **导入手机回执** and click **导入反馈**. You can stop accepting replies but cannot recall copies. For live, revocable access across devices use an [HTTPS team hub](docs/HUB.md). Keep the desktop service on loopback.
+Use a separate [HTTPS team hub](docs/HUB.md) for live, revocable access across devices. Keep the desktop service on loopback.
 
-## Try an interactive plugin
+## Try a mini-app
 
-1. Open **项目插件 → 预览审稿台** (Project plugins → Preview review desk). Type a fictional title under **稿件标题**. Click **收录** (Accept) or **退修** (Return for revision). Watch the counter change. Preview edits are temporary.
-2. Click **安装到此项目** (Install in this project). You can leave every optional permission unchecked. Repeat an action and try **撤销上次操作** (Undo last action) to restore the previous saved state.
-3. Go to **管理插件 → 固定到侧栏** (Manage plugin → Pin to sidebar). **导出声明** exports the definition and initial values. Check those defaults before sharing. Your current input, undo history, and grants stay local.
+1. Save [Release Desk](docs/release-desk.tandem.json). Choose **Project plugins → Import plugin**, select the file and choose **Preview plugin**. Check the source and try **Pass** on the first item. Preview edits are temporary.
+2. Choose **Install in this project**. Leave optional permissions unchecked for the first trial. Repeat an action and use **Undo last action** to restore the previous saved state.
+3. Choose **Manage plugin → Pin to sidebar** for quick access. **Export definition** includes the definition and initial values. Review those defaults before sharing. Current inputs, undo history and grants stay local.
 
-Use **让 Agent 制作** (Ask an agent to build one) to prepare a prompt for a custom tool. Review the prompt and choose a provider before sending. The [plugin format](docs/EXTENSIONS.md) supports conditions, typed state, progress bars, and groups of changes that succeed or fail together. Tandem controls the UI and actions. Imported plugins cannot run arbitrary scripts. Reading an excerpt from the composer and returning text to a draft each require separate permission and confirmation.
+For a small first program, [build a check counter](docs/QUICKSTART-EN.md). For a complete app, use the [SDK guide](docs/SDK-EN.md) to run tests and build a JSON package. The [plugin format](docs/EXTENSIONS.md) also supports forms and grouped updates. Review any prompt, provider and possible charges before asking an agent to write a plugin.
 
 ## Connect your agents
 
-Open **自主组队** (Build a team). Choose a planner, workers, and a reviewer. Set the maximum number of tasks and the concurrency limit. Choose **外部接单** (External worker) for each role to try [a manual plan](docs/CREW.md). You can submit results by hand, including the final review.
+Open **Build a team**. Choose a planner, workers and a reviewer. Set task and concurrency limits. Choose **External worker** for each role to try [a manual plan](docs/CREW.md). You can submit results by hand, including the final review.
 
-The [standalone worker bundle](https://github.com/Xhhemoing/tandem/releases/download/v0.7.0-beta.1/Tandem-Worker.zip) connects to a running Tandem workbench on the same computer. It requires Node.js 24 or newer and works without an IDE. Inspect the multi-role configuration before starting any workers.
+The [standalone worker bundle](https://github.com/Xhhemoing/tandem/releases/download/v0.8.0-beta.1/Tandem-Worker.zip) connects to a running workbench on the same computer. It requires Node.js 24 or newer and works without an IDE. Inspect the multi-role configuration before starting any workers.
 
 ```sh
 node --no-warnings runtime.mjs sample
 ```
 
-Use **组员凭据** (Member credentials) to issue a short-lived token per role. Keep tokens out of files, chat, and shell arguments. The [runtime guide](docs/RUNTIME.md) includes a two-role example, private environment variables, and pause, resume, and recovery commands. Choose `stdio` for an existing JSONL client. The runtime checkpoints attempts and flags uncertain submissions for human review. Review those in the workbench before retrying. A [single worker](docs/WORKER.md) can also handle one role.
+Use **Worker credentials** to issue a separate token per role. Choose the shortest practical lifetime. Keep tokens out of files, chats and command arguments. The [runtime guide](docs/RUNTIME.md) covers private environment variables, multiple roles, pause, resume and recovery. A [single worker](docs/WORKER.md) can also handle one role.
 
-## Test a lesson on new inputs
+For overnight runs, the `watch` command supports trusted local JSONL clients with checkpoint support. Explicit 24-hour and 72-hour worker credentials are available. Workbench duty has a separate eight-hour limit. Set a time budget and a step limit, use a separate encryption key and try `--hold` to keep results for manual delivery. A client runs with your OS permissions. Repeated external actions or model calls can cost money. If the machine or desktop service restarts, check the assignment and renew credentials before starting new work. The watcher installs no system service.
 
-In **经验库** (Lessons), open a reviewed method and choose **自动对照** (Automatic comparison). Enter 2–8 new inputs and independently checked answers. Select one runner, then open **预览请求** (Preview requests). Each case runs twice, once with the method and once without it. Expected answers stay local. Review what the runner will see before choosing **开始自动对照** (Start comparison). Providers may receive your inputs and the method, and may charge for calls.
+## Test a method on new inputs
 
-A regression pauses recommendations. Track fresh batches separately for each method version. Small samples, provider changes, and exact text matching can affect the result. [Manual checks](docs/LEARNING.md) are available without a configured model. Publishing a method or sending feedback to an [AIN hub](docs/AIN.md) requires a separate action. Running the optional local AIN service from source requires Python and [its dependencies](local-ain/requirements.txt).
+Connect to an [AIN hub](docs/AIN.md). Open **Methods → Browse peer methods → Receive and try locally**. A trial stays out of recommendations and team tasks. Use **Test new cases** for manual checks or **Automatic comparison** for model runs. The hub records receipt. Reports from peers are self-reported.
 
-## Reproduce the offline workflow checks
+For an automatic comparison, supply 2–8 new inputs and independently checked answers. Pick a runner and select **Preview requests**. Review what the runner will see before choosing **Run comparison**. Each case runs twice, once with the method and once without it. Expected answers stay local. The provider may receive inputs and the method and charge for 4–16 runs.
 
-Run from the source directory with Node.js 24 or newer.
+To **Review and save** a peer method, complete any pending manual checks and obtain a passing batch with corrections and retained correct answers, with no regressions or unresolved cases. A regression pauses recommendations. Publishing a method or sending feedback to the hub is a separate action. Running local AIN from source needs Python and [its dependencies](local-ain/requirements.txt).
 
-```sh
-node --no-warnings benchmark.mjs --json
-```
+## What the evidence covers
 
-The command uses a temporary profile and fixture inputs. It checks a crew correction, approval rules, and evidence handling. Inspect the individual cases and failures in the JSON. To repeat on the same machine, append `--repetitions 3`. Timings describe these local checks. Evaluating answer quality, user time saved, or provider costs requires a separate trial with live tasks.
+- **[Local model trials](https://xhhemoing.github.io/tandem/lab.html)** used Qwen2.5-1.5B-Instruct Q4_K_M on fictional tasks. The first eight tasks took 48 calls across four routes. Direct, single-agent, method-assisted and team runs passed 0, 1, 1 and 0 cases respectively. Format errors and truncation affected the scores. On eight fresh tasks, direct answers passed 2 cases and locally evaluated expressions passed 4, with 16 calls in total. These two sets have different tasks and instructions. They cannot establish time savings or rank products.
+- **[Archived collaboration trial](docs/COMPARISON.md)** compared Tandem 0.7.0 with Pi Roam 1.10.0. In three runs, two editors changed the same field from a shared starting point. Tandem rejected the stale second write and Roam kept the last value. This tests the specific shared components and versions listed in the [raw results](https://xhhemoing.github.io/tandem/comparison.json).
+- **[Offline workflow checks](docs/BENCHMARK.md)** use a temporary profile and fixed inputs to exercise team revisions, approvals and method regressions. Run `npm run benchmark` from source. No model calls are involved.
 
 ## Data and feedback
 
-Tandem stores project data and connection details locally in plaintext. Protect your OS account and backups. A local worker runs with your account's permissions. Model runners, shared teams, and an AIN hub each have their own access and data boundaries.
+Tandem stores project data and connection details locally in plaintext. Protect your OS account and backups. Model runners, shared teams and an AIN hub each have separate permissions and data boundaries.
 
-**内测反馈** (Beta feedback) offers opt-in local statistics and a blind comparison. You choose whether to export the summary. To [report a public issue](https://github.com/Xhhemoing/tandem/issues/new?template=beta.yml), use fictional inputs and describe the shortest steps to reproduce it. Keep logs, feedback files, account details, and private material out of public reports.
+**Beta feedback** offers opt-in local statistics and a blind comparison. You decide whether to export a summary. [Report a test run](https://github.com/Xhhemoing/tandem/issues/new?template=try.yml) or [file a public issue](https://github.com/Xhhemoing/tandem/issues/new?template=beta.yml) with fictional inputs. Keep logs, feedback files, guest links, reply codes and private material out of public reports.
+
+To contribute, run `node qa/community-check.mjs` in a trusted source checkout. The [contribution guide](CONTRIBUTING.md) explains the six offline suites and how to describe a reproducible change.

@@ -26,8 +26,13 @@ import {crewEngines} from './crew.mjs'
 const root=fileURLToPath(new URL('.',import.meta.url))
 const viewable={'/':'index.html','/ui.js':'ui.js','/review.js':'review.js','/sheet.js':'sheet.js','/workspace.js':'workspace.js','/style.css':'style.css'}
 const mime={'/':'text/html','/ui.js':'text/javascript','/review.js':'text/javascript','/sheet.js':'text/javascript','/workspace.js':'text/javascript','/style.css':'text/css'}
+for(const file of ['lab.html','lab.js','lab.css','model-run.json','arithmetic-run.json']){
+ viewable['/'+file]='../site/'+file
+ mime['/'+file]={'html':'text/html','js':'text/javascript','css':'text/css','json':'application/json'}[file.split('.').pop()]
+}
 for(const file of ['teams.js','teams.css','ain-link.js','ain-link.css','t3-link.js','live.js','live.css',
  'shared-app.js','shared-app.css','app-schema.js','beta.js','beta.css','crew.js','crew.css','guest-panel.js','qrcode.js',
+ 'locale.js','i18n-core.js','i18n-sdk.js','i18n-more.js','i18n-learning.js','arithmetic.js',
  'learning.js','learning.css','extensions.js','extensions.css','manifest.js','sdk.js','sdk-ui.js','sdk-demo.js','duty.js','duty.css']){
  viewable['/'+file]=file
  mime['/'+file]=file.endsWith('.css')?'text/css':'text/javascript'

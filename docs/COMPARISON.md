@@ -1,5 +1,7 @@
 # Two editors, one schedule
 
+Archived test · [Tandem v0.7.0-beta.1](https://github.com/Xhhemoing/tandem/tree/v0.7.0-beta.1). Check out that tag to reproduce the published comparison. Later releases have separate workflow and [model trials](EVALUATION.md).
+
 We ran the same sequence of schedule edits against Tandem 0.7.0 shared applications and the Pi Roam 1.10.0 HTML Widgets plugin. Both kept edits to separate rows and separate fields. When two people changed the same number from the same starting point, Tandem declined the stale second update and Roam took the last change.
 
 [Raw results from all three runs](../site/comparison.json) · [Runnable comparison](../qa/roam_compare.mjs) · [Tandem application rules](APPS.md) · [Roam widget rules at the tested commit](https://github.com/earendil-works/pi/blob/dadd95045c6902b9c05c4f19a0e35bd7c788c553/apps/roam/plugins/html-widgets/README.md#L64-L96)

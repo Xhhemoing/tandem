@@ -39,7 +39,7 @@ function options(args){
  }
  const integer=(k,max)=>{
   const value=parsed.get(k)
-  check(/^[1-9]\d{0,4}$/.test(value)&&Number(value)<=max,k+' 须为 1 至 '+max+' 的整数。')
+  check(/^[1-9]\d{0,5}$/.test(value)&&Number(value)<=max,k+' 须为 1 至 '+max+' 的整数。')
   return Number(value)
  }
  check(step===undefined||/^[\w-]{1,128}$/.test(step))
@@ -49,7 +49,7 @@ function options(args){
  if(expect!==undefined)check(expected&&[expected.project,expected.job,expected.step].every(x=>typeof x==='string'&&x.length)&&
    Number.isSafeInteger(expected.attempt)&&expected.attempt>0)
  if(continuation!==undefined||recover)check(process.send&&expected&&/^[a-f0-9]{64}$/.test(continuation)&&(!recover||!engine))
- return {address,token,expected,engine,step,continuation,recover,wait:parsed.has('--wait'),limit:integer('--limit',20),seconds:integer('--seconds',28800)}
+ return {address,token,expected,engine,step,continuation,recover,wait:parsed.has('--wait'),limit:integer('--limit',20),seconds:integer('--seconds',continuation&&!engine?259200:28800)}
 }
 
 // A new direct loopback connection for each request. No redirect, proxy,
@@ -72,7 +72,7 @@ export function pickup(address,token,route,body,session){
    })
    res.on('end',()=>{
     if(res.statusCode>=400&&res.statusCode<500){
-     reject(new Problem('接单请求被拒绝，请检查授权、步骤轮次和返回格式。'));return
+     reject(Object.assign(new Problem('接单请求被拒绝，请检查授权、步骤轮次和返回格式。'),{refused:true}));return
     }
     if(res.statusCode!==200||!res.complete){fail();return}
     try{
@@ -202,6 +202,7 @@ async function main({address,token,expected,engine,step,wait,limit,seconds,conti
    if(step){reason='step';break}
   }
  }catch(e){
+  if(e.refused&&process.connected)process.send({type:'refused'},()=>{})
   // Cancellation cannot tell whether an already-posted result committed.
   if(e instanceof Problem&&e.message===unknown)throw e
   if(signal.reason===stopped)reason='stopped'

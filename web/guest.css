@@ -3,7 +3,14 @@
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--ink);margin:0;overflow-wrap:anywhere}
 [hidden]{display:none!important}
-header{height:66px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:0 max(5%,(100% - 1080px)/2);color:var(--dim);font-size:14px}
+header{min-height:66px;display:flex;align-items:center;gap:14px;border-bottom:1px solid var(--line);padding:0 max(5%,(100% - 1080px)/2);color:var(--dim);font-size:14px}
+html{scroll-padding-top:78px}
+header{position:sticky;top:0;z-index:1;background:var(--bg)}
+header strong{margin-right:auto}
+html:lang(en) header strong small{display:none}
+#language{width:auto;min-height:44px;padding-inline:12px;border:1px solid var(--line);color:var(--green);background:var(--bg)}
+#language:hover{background:var(--tint)}
+@media(max-width:380px){header strong small{display:none}header{gap:8px}}
 strong{display:flex;gap:9px;align-items:center;font-size:18px;color:var(--ink)}
 svg{width:28px;fill:#106752}path{stroke:white;fill:none;stroke-width:3}
 small,p,#byline{color:var(--dim);font-weight:400}

@@ -14,9 +14,9 @@ const lesson={problem:'budget estimates',method:'check quantity per group',limit
 const crew={planner:'external',reviewer:'external',pool:[{name:'Writer',engine:'external',skills:['writing']}],limit:2,width:1}
 const job=network=>({goal,mode:'crew',crew:{...crew,network},memory:false,approved:true})
 const ref=row=>({id:row.id,rev:row.rev})
-async function fixture(t){
+async function fixture(t,overrides={}){
  const dir=mkdtempSync(join(tmpdir(),'network-learning-'))
- const app=await createApp({dir,engineCatalog:async()=>[]})
+ const app=await createApp({dir,engineCatalog:async()=>[],...overrides})
  const project=app.db.list()[0].id
  const call=(op,b={})=>app.api(op,{project,...b})
  const id='1'.repeat(32),source='c'.repeat(64),author='alice',delivery='b'.repeat(32),name='buyer'
@@ -47,7 +47,7 @@ async function fixture(t){
    const reply=x=>res.end(JSON.stringify(x))
    if(req.url==='/health')return reply({status:'ready',protocol:'v2'})
    if(req.url==='/v2/me')return reply({name})
-   if(req.url==='/v2/discover')return reply(env.retired?[]:[env.card])
+   if(req.url==='/v2/discover')return reply(env.retired?[]:[...(env.extra||[]),env.card])
    if(req.url==='/v2/inbox')return reply(receipts.has(name)?[env.card]:[])
    if(req.url==='/v2/updates/mine')return reply([])
    if(req.url==='/v2/'+id+'/receive'){
@@ -56,6 +56,15 @@ async function fixture(t){
      return reply({id,recipient:name})
    }
    if(req.url==='/v2/'+id+'/trace'&&!env.legacy)return reply({id,author,fingerprint,events:env.events,head:env.events.at(-1).seal})
+   if(req.url==='/v2/'+id+'/effect'&&req.method==='POST'){
+     const data=JSON.parse(raw)
+     add(name,'effect',data)
+     return reply({id,reviewer:name,evidence:data.evidence,fresh:true})
+   }
+   if(req.url.startsWith('/v2/'+id+'/effect/')&&req.method==='DELETE'){
+     add(name,'invalidate',{evidence:req.url.split('/').at(-1)})
+     return reply({id,impact:{}})
+   }
    res.writeHead(404);reply({})
  })
  do{server.listen(0,'127.0.0.1');await once(server,'listening')
@@ -75,11 +84,15 @@ async function fixture(t){
  }
  env.candidates=async()=>(await call('learning/networkCandidates',{query:goal})).items
  env.candidate=async()=>(await env.candidates())[0]
- env.measure=async tag=>{
+ env.trial=async()=>{
+   const {selection}=(await env.discover(goal))[0]
+   return (await call('learning/networkReceive',{selection,trial:true,confirmed:true})).row
+ }
+ env.measure=async(tag,answers=['6','12'])=>{
    const row=await env.current()
    const {plan,row:locked}=await call('learning/plan',{...ref(row),confirmed:true,samples:[
      {sample:tag+' control',before:'6',expected:'6'},{sample:tag+' challenge',before:'3',expected:'12'}]})
-   await call('learning/complete',{...ref(locked),batch:plan.id,confirmed:true,results:plan.samples.map((s,i)=>({key:s.key,after:i?'12':'6'}))})
+   await call('learning/complete',{...ref(locked),batch:plan.id,confirmed:true,results:plan.samples.map((s,i)=>({key:s.key,after:answers[i]}))})
  }
  return env
 }
@@ -210,4 +223,78 @@ test('one short-lived approval covers previews and at most one new crew, even on
  t.mock.timers.tick(11*60000)
  await assert.rejects(f.call('preview',job(second)),/失效|重新/)
  assert.equal((await f.call('inbox')).tasks.length,1)
+})
+test('trial keeps a peer lesson out of recall and crew until a local pass and explicit adoption',async t=>{
+ const f=await fixture(t)
+ const first=await f.trial()
+ assert.equal(first.status,'trial')
+ assert.equal(first.proof.level,'untried')
+ assert.deepEqual(first.proof.groups,[])
+ const approve=row=>f.call('learning/approve',{...ref(row),lesson:row.lesson,assertions:[],confirmed:true})
+ await assert.rejects(approve(first),/试用|通过/)
+ f.effect('carol');f.effect('dave')
+ await assert.rejects(f.call('learning/use',ref(first)),/审核/)
+ assert.deepEqual(await f.candidates(),[])
+ await f.measure('private numbers')
+ const measured=await f.current()
+ assert.equal(measured.status,'trial')
+ assert.deepEqual(measured.proof.groups,[{source:'manual',batches:1,samples:2,before:1,after:2,net:1}])
+ assert.deepEqual((await f.call('learning/recall',{query:goal})).matches,[])
+ assert.equal((await f.call('learning/state',{query:goal})).pending,1)
+ assert.equal((await f.call('learning/approve',{...ref(measured),lesson,assertions:[],confirmed:true})).row.status,'approved')
+ assert.equal((await f.candidate()).eligible,true)
+ f.extra=[{...f.card,delivery:undefined,id:'9'.repeat(32),author:'john',fingerprint:hash(['john',f.card.source,lesson])}]
+ const items=await f.discover(goal)
+ assert.equal(items[0].author,'alice')
+ assert.equal(items[0].local.net,1)
+ assert.doesNotMatch(JSON.stringify(f.sent),/private numbers|travel|\/effect/)
+})
+test('negative trial can be reported then retracted after exit without deleting local evidence or exposing samples',async t=>{
+ const f=await fixture(t)
+ await f.trial()
+ await f.measure('private trade',['bad','3'])
+ const failed=await f.current()
+ assert.equal(failed.status,'paused')
+ assert.equal(failed.proof.groups[0].net,-1)
+ await assert.rejects(f.call('learning/approve',{...ref(failed),lesson,assertions:[],confirmed:true}),/试用|通过/)
+ const batch=failed.batches[0].id,connection=f.conn.connection
+ const reported=(await f.call('learning/report',{...ref(failed),connection,batch,confirmed:true})).row
+ const off=(await f.call('learning/dismiss',ref(reported))).row
+ assert.deepEqual(await f.discover(goal),[])
+ assert.equal((await f.discover(''))[0].status,'dismissed')
+ const params={...ref(off),batch,connection}
+ await assert.rejects(f.call('learning/retract',params),/确认/)
+ await assert.rejects(f.call('learning/retract',{...params,confirmed:true,connection:'stale'}),/账号|连接/)
+ await assert.rejects(f.call('ain/retract',{id:f.card.id,connection,confirmed:true,evidence:hash('secret')}))
+ assert.equal(f.sent.some(([path])=>path.includes('/effect/')),false)
+ const done=(await f.call('learning/retract',{...params,confirmed:true})).row
+ assert.equal(done.status,'dismissed')
+ assert.equal(done.proof.groups[0].net,-1)
+ assert.ok(done.batches[0].retracted)
+ assert.equal(f.events.at(-1).detail.evidence,f.events.at(-2).detail.evidence)
+ assert.doesNotMatch(JSON.stringify(f.sent),/private trade/)
+ assert.doesNotMatch(JSON.stringify(done),new RegExp(f.events.at(-1).detail.evidence))
+})
+test('automatic trial measures the same inputs and keeps manual and model effectiveness separate',async t=>{
+ const f=await fixture(t,{engineCatalog:async()=>[{id:'ollama',available:true,detail:'fixture'}],
+   worker:async({prompt})=>prompt.includes('control')?'6':prompt.includes(lesson.method)?'12':'3'})
+ await f.trial()
+ await f.measure('private totals')
+ const row=await f.current()
+ const p=await f.call('learning/autoPreview',{...ref(row),engine:'ollama',samples:[
+   {sample:'new control',expected:'6'},{sample:'new challenge',expected:'12'}]})
+ const {run}=await f.call('learning/autoStart',{...ref(row),ticket:p.ticket,confirmed:true})
+ for(let i=0;i<50;i++){
+   const r=await f.call('learning/autoStatus',{id:row.id,run})
+   if(r.row.auto.state!=='running')break
+   await new Promise(resolve=>setTimeout(resolve,10))
+ }
+ const result=await f.current()
+ assert.equal(result.proof.level,'split')
+ assert.equal(result.status,'trial')
+ assert.equal(result.proof.groups.length,2)
+ assert.equal(result.proof.groups[0].model,'fixture')
+ assert.equal(result.proof.groups[0].net,1)
+ assert.equal(result.proof.groups[1].source,'manual')
+ assert.deepEqual(await f.candidates(),[])
 })

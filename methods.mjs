@@ -1,6 +1,8 @@
 import {sheetPrompt} from './web/sheet.js'
+import {arithmeticHint} from './web/arithmetic.js'
 // These short, portable methods work even when no personal skill library is installed.
 const methods=[
+ ['arithmetic','核对算式','让模型列出一个算式，在本机核算并保留原始回复。',arithmeticHint],
  ['sheet','生成交互工作表','在成果区直接选择、试算，并把当前值交给下一轮。',sheetPrompt],
  ['research','研究与决策','核对来源、争议和时效，给出影响决定的证据。',`围绕用户要做的决定组织研究。先写出决定和评价标准，再按同一组标准比较候选。
 只把能追到材料的证据列为已知。每条关键判断标出材料标题、时间、相关原句或原始链接，标明相互矛盾的说法。没有查阅外部网页就不要声称已经访问。

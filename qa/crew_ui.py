@@ -37,6 +37,11 @@ with TemporaryDirectory() as folder,app(Path(folder)) as url,sync_playwright() a
     click(panel,'启动组队')
     expect(p.locator(".trace")).to_contain_text("拆分任务")
     click(p,'组员凭据')
+    durations=panel.get_by_label('有效时间')
+    expect(durations).to_have_value("15")
+    durations.select_option("4320")
+    expect(panel).to_contain_text("长时凭据")
+    durations.select_option("15")
     click(panel,'生成凭据')
     assert len(panel.get_by_label('本次接单凭据').input_value())==64
     click(panel,'撤销')

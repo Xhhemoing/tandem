@@ -57,7 +57,7 @@ def run():
             click(p,"关闭")
             goal="请核对同一批样本的预期值与错误结果"
             p.locator("#goal").fill(goal)
-            p.locator("[data-act=learn]").first.click()
+            p.get_by_role("button",name="按目标找同伴方法",exact=True).first.click()
             d=p.locator("dialog.learning")
             def press(label):
                 d.get_by_role("button",name=label,exact=True).first.click()
@@ -65,10 +65,37 @@ def run():
                 assert d.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
                 if os.getenv("TANDEM_QA_SHOTS"):
                     p.screenshot(path=str(Path(os.environ["TANDEM_QA_SHOTS"])/(name+".png")))
-            press("发现同伴方法")
             expect(d).to_contain_text(LESSON[0])
             shot("network-discover")
-            press("签收并加入候选")
+            press("签收并本机试用")
+            expect(d).to_contain_text("仅本机试用")
+            expect(d.get_by_role("button",name="带入对话")).to_have_count(0)
+            expect(d.get_by_role("button",name="审核并保留")).to_have_count(0)
+            press("新样本复验")
+            for i,values in enumerate([("试用对照","6","6"),("试用挑战","12","8")]):
+                for key,value in zip(["样本输入","预期值","使用前"],values):
+                    d.get_by_label(key,exact=True).nth(i).fill(value)
+            d.get_by_role("checkbox").first.check()
+            press("锁定输入")
+            for i,answer in enumerate(["6","12"]):
+                d.get_by_label("使用后",exact=True).nth(i).fill(answer)
+            press("核对结果")
+            press("保存这批结果")
+            expect(d.locator(".learn-impact")).to_contain_text("1 / 2")
+            expect(d.locator(".learn-impact")).to_contain_text("2 / 2")
+            expect(d.locator(".learn-impact")).to_contain_text("+1")
+            shot("trial-performance")
+            press("反馈给作者")
+            expect(d).not_to_contain_text("试用挑战")
+            press("确认反馈")
+            expect(d).to_contain_text("已反馈给作者")
+            press("撤回反馈")
+            expect(d).to_contain_text("上一份")
+            press("确认撤回反馈")
+            expect(d.locator(".learn-batches")).to_contain_text("反馈已撤回")
+            connection=api(p,"ain/status")["connection"]
+            catalog=api(p,"ain/snapshot",connection=connection)["catalog"]
+            assert catalog[0]["community"]["receivers"]==2
             press("审核并保留")
             press("核对信息网来源")
             expect(d).to_contain_text("2 个其他账号")
@@ -114,6 +141,6 @@ def run():
         click(owner,"断开")
         browser.close()
         assert not errors,errors
-        print("PASS v2 host, 4 accounts, project discovery, peer reports, consent, downstream prompt, withdrawal")
+        print("PASS v2 host, 4 accounts, goal discovery, isolated trial and local delta, report retraction, adoption, downstream prompt, withdrawal")
 if __name__=="__main__":
     run()

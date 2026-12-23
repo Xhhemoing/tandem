@@ -1,0 +1,387 @@
+{
+  "format": "tandem-model-trial-v1",
+  "version": "0.8.0",
+  "model": "qwen2.5-1.5b-instruct-q4_k_m",
+  "node": "v24.18.0",
+  "params": {
+    "temperature": 0,
+    "seed": 23,
+    "max_tokens": 512,
+    "stream": false
+  },
+  "rates": null,
+  "workload": [
+    {
+      "id": "print",
+      "task": "一本手册有 16 页，每张纸双面印共容纳 2 页。印 35 本共需要多少张纸？",
+      "expected": 280
+    },
+    {
+      "id": "venue",
+      "task": "礼堂有 18 排座位，每排 24 个。其中 15 个位置因施工不能入座，还可以坐多少人？",
+      "expected": 417
+    },
+    {
+      "id": "boxes",
+      "task": "有 94 份样品，每个盒子最多装 8 份，要把它们全部装下，最少用几个盒子？",
+      "expected": 12
+    },
+    {
+      "id": "edits",
+      "task": "文案组和剪辑组同时开工，分别用 28 分钟和 47 分钟。两组完成后一起参加 12 分钟总结。全程最少几分钟？",
+      "expected": 59
+    },
+    {
+      "id": "hours",
+      "task": "培训持续 2 小时 25 分钟，期间包含 10 分钟休息。实际授课多少分钟？",
+      "expected": 135
+    },
+    {
+      "id": "seats",
+      "task": "会议订了 42 个位置，原有 38 位报名者，其中 5 人取消，又有 3 人补报。最后空多少个位置？",
+      "expected": 6
+    },
+    {
+      "id": "frames",
+      "task": "短片共 75 秒，帧率每秒 24 帧。一共多少帧？",
+      "expected": 1800
+    },
+    {
+      "id": "labels",
+      "task": "有 9 包标签，每包 50 张。先用掉 72 张，再把剩余标签平均分给 6 人。每人几张？",
+      "expected": 63
+    }
+  ],
+  "method": "请把目标写成一个算式，由本机负责运算。仅输出一行 CALC 然后一个空格接算式，不要写等号或答案。使用半角整数、括号、+ - * / 和 ceil(x)、min(x,y)、max(x,y)。先把量换算成目标单位，使用题目中的数字，不要心算中间值。示例格式为 CALC (3+4)*9 。缺少必要条件时说出缺少的信息，不要猜。",
+  "instruction": "请直接输出一行，格式为 RESULT 加一个空格和非负十进制整数，不带单位、标点或其他说明。",
+  "arms": {
+    "direct": {
+      "pass": 2,
+      "total": 8,
+      "truncated": 0,
+      "formatErrors": 0,
+      "calls": 8,
+      "input": 739,
+      "output": 44,
+      "estimatedUSD": null,
+      "ms": 25947
+    },
+    "expression": {
+      "pass": 4,
+      "total": 8,
+      "truncated": 0,
+      "formatErrors": 0,
+      "calls": 8,
+      "input": 1699,
+      "output": 102,
+      "estimatedUSD": null,
+      "ms": 11827
+    }
+  },
+  "answers": [
+    {
+      "id": "print",
+      "arm": "direct",
+      "value": 280,
+      "pass": true,
+      "formatError": false,
+      "truncated": false,
+      "ms": 25277,
+      "responses": [
+        {
+          "promptHash": "3682df5aad4a7a89ba70201860d164986be0e5a37d6d9c92eb66c4c445f67c39",
+          "text": "RESULT 280",
+          "truncated": false,
+          "input": 93,
+          "output": 6,
+          "ms": 25277
+        }
+      ]
+    },
+    {
+      "id": "print",
+      "arm": "expression",
+      "value": 280,
+      "pass": true,
+      "formatError": false,
+      "truncated": false,
+      "ms": 10274,
+      "responses": [
+        {
+          "promptHash": "19e353f519c37e8f1b8ac11233065da722210f5c9e9b32d036cdd9fd5408badd",
+          "text": "CALC 16*35/2",
+          "truncated": false,
+          "input": 213,
+          "output": 11,
+          "ms": 10254
+        }
+      ]
+    },
+    {
+      "id": "venue",
+      "arm": "expression",
+      "value": 417,
+      "pass": true,
+      "formatError": false,
+      "truncated": false,
+      "ms": 171,
+      "responses": [
+        {
+          "promptHash": "d3d5e11bfd69e449f7991d4234754c3dfaeeecd50d73a56ca10bc9c3832f97b2",
+          "text": "CALC (18*24-15)",
+          "truncated": false,
+          "input": 215,
+          "output": 13,
+          "ms": 160
+        }
+      ]
+    },
+    {
+      "id": "venue",
+      "arm": "direct",
+      "value": 360,
+      "pass": false,
+      "formatError": false,
+      "truncated": false,
+      "ms": 91,
+      "responses": [
+        {
+          "promptHash": "e3b65e73d05380e4ace3fc7d5a00183b7e75b5e1df5eca6df509dce15b0b0a37",
+          "text": "RESULT 360",
+          "truncated": false,
+          "input": 95,
+          "output": 6,
+          "ms": 91
+        }
+      ]
+    },
+    {
+      "id": "boxes",
+      "arm": "direct",
+      "value": 13,
+      "pass": false,
+      "formatError": false,
+      "truncated": false,
+      "ms": 92,
+      "responses": [
+        {
+          "promptHash": "6bc858a4fb5ec34a6cc2bc4ff814fb1baddda34559c1cdd5e55d3ae0a181295a",
+          "text": "RESULT 13",
+          "truncated": false,
+          "input": 87,
+          "output": 5,
+          "ms": 92
+        }
+      ]
+    },
+    {
+      "id": "boxes",
+      "arm": "expression",
+      "value": 11.75,
+      "pass": false,
+      "formatError": false,
+      "truncated": false,
+      "ms": 135,
+      "responses": [
+        {
+          "promptHash": "bbb1d7226540a70c9504e8dbaef15ff895e83b6510084972f06785dd4c953cab",
+          "text": "CALC 94 / 8",
+          "truncated": false,
+          "input": 207,
+          "output": 9,
+          "ms": 131
+        }
+      ]
+    },
+    {
+      "id": "edits",
+      "arm": "expression",
+      "value": 87,
+      "pass": false,
+      "formatError": false,
+      "truncated": false,
+      "ms": 174,
+      "responses": [
+        {
+          "promptHash": "0df4b85a6fffda866fd5272c20c41922cf51e4f0d61ea57f6e6b453f89865379",
+          "text": "CALC 28 + 47 + 12",
+          "truncated": false,
+          "input": 218,
+          "output": 14,
+          "ms": 159
+        }
+      ]
+    },
+    {
+      "id": "edits",
+      "arm": "direct",
+      "value": 85,
+      "pass": false,
+      "formatError": false,
+      "truncated": false,
+      "ms": 106,
+      "responses": [
+        {
+          "promptHash": "be3ffe6987d80b528c31d7ccd850b94c1d541d90a875971548a57c74a6c3682b",
+          "text": "RESULT 85",
+          "truncated": false,
+          "input": 98,
+          "output": 5,
+          "ms": 106
+        }
+      ]
+    },
+    {
+      "id": "hours",
+      "arm": "direct",
+      "value": 125,
+      "pass": false,
+      "formatError": false,
+      "truncated": false,
+      "ms": 107,
+      "responses": [
+        {
+          "promptHash": "b24fb3b0aee993278b09b1ee4bb83dad7e0a0b8d26c79ea19952e1cad4c7fd26",
+          "text": "RESULT 125",
+          "truncated": false,
+          "input": 86,
+          "output": 6,
+          "ms": 107
+        }
+      ]
+    },
+    {
+      "id": "hours",
+      "arm": "expression",
+      "value": 135,
+      "pass": true,
+      "formatError": false,
+      "truncated": false,
+      "ms": 170,
+      "responses": [
+        {
+          "promptHash": "0983a3ec8da82c151c512c967184291ddaa8f7691c78320b0a050f9bea98c799",
+          "text": "CALC 2*60+25-10",
+          "truncated": false,
+          "input": 206,
+          "output": 14,
+          "ms": 152
+        }
+      ]
+    },
+    {
+      "id": "seats",
+      "arm": "expression",
+      "value": 72,
+      "pass": false,
+      "formatError": false,
+      "truncated": false,
+      "ms": 200,
+      "responses": [
+        {
+          "promptHash": "edb5e3d11cb990f5527dd1df7a9074e475d66e409ee3db6791228c102793497c",
+          "text": "CALC 42 + 38 - 5 - 3",
+          "truncated": false,
+          "input": 219,
+          "output": 16,
+          "ms": 185
+        }
+      ]
+    },
+    {
+      "id": "seats",
+      "arm": "direct",
+      "value": 11,
+      "pass": false,
+      "formatError": false,
+      "truncated": false,
+      "ms": 99,
+      "responses": [
+        {
+          "promptHash": "5ed55b23a6fc317daff80e9902a32b8fa7c56f7ca7265b0e7c27abdd691c5130",
+          "text": "RESULT 11",
+          "truncated": false,
+          "input": 99,
+          "output": 5,
+          "ms": 98
+        }
+      ]
+    },
+    {
+      "id": "frames",
+      "arm": "direct",
+      "value": 1800,
+      "pass": true,
+      "formatError": false,
+      "truncated": false,
+      "ms": 106,
+      "responses": [
+        {
+          "promptHash": "0a22f5de2e316fcac5e2e2f42187410929a0127ba279836b0eb9f46b16fbd8db",
+          "text": "RESULT 1800",
+          "truncated": false,
+          "input": 83,
+          "output": 7,
+          "ms": 106
+        }
+      ]
+    },
+    {
+      "id": "frames",
+      "arm": "expression",
+      "value": 1800,
+      "pass": true,
+      "formatError": false,
+      "truncated": false,
+      "ms": 550,
+      "responses": [
+        {
+          "promptHash": "e3e2aefa571f3c6d36c31c990c950619d909735508a705cfb8a5b3553f6ed14b",
+          "text": "CALC 75 * 24",
+          "truncated": false,
+          "input": 203,
+          "output": 10,
+          "ms": 156
+        }
+      ]
+    },
+    {
+      "id": "labels",
+      "arm": "expression",
+      "value": 438,
+      "pass": false,
+      "formatError": false,
+      "truncated": false,
+      "ms": 153,
+      "responses": [
+        {
+          "promptHash": "a53d9c98d29e3ca48f474c1876f72f7cc985ff5eba89236c8dd9de6817209b83",
+          "text": "CALC 50*9 - 72 / 6",
+          "truncated": false,
+          "input": 218,
+          "output": 15,
+          "ms": 148
+        }
+      ]
+    },
+    {
+      "id": "labels",
+      "arm": "direct",
+      "value": 8,
+      "pass": false,
+      "formatError": false,
+      "truncated": false,
+      "ms": 69,
+      "responses": [
+        {
+          "promptHash": "1b2744e7d6eb3be9760dec3287eef6f96be4127b36cab83efb8692227dc4a0cd",
+          "text": "RESULT 8",
+          "truncated": false,
+          "input": 98,
+          "output": 4,
+          "ms": 69
+        }
+      ]
+    }
+  ]
+}
